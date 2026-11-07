@@ -2,6 +2,54 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Keep the consent choices on screen; only the explanatory copy may scroll. */
+.fcc-advertising-panel-open {
+  position: fixed;
+  inset-inline: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 1rem);
+  max-height: calc(100dvh - 1rem);
+  padding-inline: 12px;
+  padding-top: 12px;
+  padding-bottom: max(12px, env(safe-area-inset-bottom, 0px));
+}
+
+/* Keep spacing compact as text grows, without limiting the text size. */
+.fcc-advertising-panel-open .fcc-advertising-controls,
+.fcc-advertising-panel-open .fcc-advertising-actions {
+  gap: 12px;
+}
+
+.fcc-advertising-panel-open .fcc-advertising-controls button,
+.fcc-advertising-panel-open .fcc-advertising-actions button {
+  min-height: 44px;
+}
+
+.fcc-advertising-panel-open .fcc-advertising-controls a {
+  padding-block: 12px;
+}
+
+.fcc-advertising-panel-open #fcc-advertising-settings {
+  padding-top: 12px;
+  padding-bottom: 8px;
+}
+
+.fcc-advertising-panel-open .fcc-advertising-actions {
+  margin-top: 16px;
+}
+
+.fcc-advertising-panel-open .fcc-advertising-actions button {
+  padding: 8px 16px;
+}
+
+@media (min-width: 640px) {
+  .fcc-advertising-panel-open {
+    padding-inline: 24px;
+  }
+}
+
 /* Fantasy Command Centre shell tokens. */
 :root {
   --fcc-canvas: #081311;
