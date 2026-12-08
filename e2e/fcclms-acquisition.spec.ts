@@ -20,7 +20,7 @@ const markTheme = {
 };
 const markPath = "/private/join?code=MARKV2&utm_source=twitter&utm_medium=creator&utm_campaign=mark_fpl_rollover_oct26&utm_content=mark_fpl_post";
 
-for (const width of [375, 1280]) {
+for (const width of [320, 375, 390, 1280]) {
   test(`T44LMS ${width}px: prize and rules appear before joining`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
     await setup(page, "T44LMS");
@@ -35,6 +35,8 @@ for (const width of [375, 1280]) {
     const bannerBox = await banner.boundingBox();
     const buttonBox = await page.getByRole("button", { name: /join .*league/i }).boundingBox();
     expect(bannerBox!.y).toBeLessThan(buttonBox!.y);
+    const rulesBox = await page.getByRole("heading", { name: "Prize & Payment" }).boundingBox();
+    expect(buttonBox!.y).toBeLessThan(rulesBox!.y);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   });
 }
