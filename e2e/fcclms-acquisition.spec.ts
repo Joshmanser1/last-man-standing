@@ -18,22 +18,34 @@ const markTheme = {
   enabled: true, hostName: "Mark FPL", displayName: "Mark FPL v2", hostLogoUrl: "/favicon.png",
   primaryColour: "#210747", secondaryColour: "#F7E600",
 };
+const the44Theme = {
+  enabled: true, hostName: "The 44", displayName: "The 44 - v2", hostLogoUrl: "/favicon.png",
+  primaryColour: "#17211e", secondaryColour: "#080d0b",
+};
 const markPath = "/private/join?code=MARKV2&utm_source=twitter&utm_medium=creator&utm_campaign=mark_fpl_rollover_oct26&utm_content=mark_fpl_post";
 
 for (const width of [320, 375, 390, 1280]) {
   test(`T44LMS ${width}px: prize and rules appear before joining`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
     await setup(page, "T44LMS");
-    await page.goto("/private/join?code=T44LMS&utm_source=twitter&utm_campaign=the44");
-    const banner = page.getByText("£50 prize pot", { exact: true });
+    await page.goto("/j/the44v2");
+    const banner = page.getByRole("heading", { name: "£50 prize pot" });
     await expect(banner).toBeVisible();
     await expect(page.getByText("Free to enter", { exact: true })).toBeVisible();
+    await expect(page.getByText("The 44 - v2 · Last Man Standing")).toBeVisible();
+    await expect(page.getByRole("img", { name: "The 44 logo" })).toBeVisible();
+    await expect(page.getByText(/Friday 23 October.*6:30 pm UK time/)).toBeVisible();
+    await expect(page.getByText("Round 1", { exact: true })).toBeVisible();
+    await expect(page.getByText("Players:", { exact: true }).locator(".." )).toContainText("7");
+    await expect(page.getByText("Picked:", { exact: true }).locator(".." )).toContainText("2");
     await expect(page.getByRole("heading", { name: "Prize & Payment" })).toBeVisible();
     await expect(page.getByText(/jointly funded by The 44 and FCC/)).toBeVisible();
     await expect(page.getByText(/bank transfer, PayPal or an agreed gift voucher/)).toBeVisible();
     await expect(page.getByText(/no players survive a round/)).toBeVisible();
     const bannerBox = await banner.boundingBox();
-    const buttonBox = await page.getByRole("button", { name: /join .*league/i }).boundingBox();
+    const button = page.getByRole("button", { name: "Join The 44 v2" });
+    await expect(banner.locator("xpath=ancestor::section").getByRole("button", { name: "Join The 44 v2" })).toBeVisible();
+    const buttonBox = await button.boundingBox();
     expect(bannerBox!.y).toBeLessThan(buttonBox!.y);
     const rulesBox = await page.getByRole("heading", { name: "Prize & Payment" }).boundingBox();
     expect(buttonBox!.y).toBeLessThan(rulesBox!.y);
@@ -48,10 +60,34 @@ test("The 44 prize terms do not appear on other invites", async ({ page }) => {
   await expect(page.getByText("£50 prize pot", { exact: true })).toHaveCount(0);
 });
 
+test("The 44 tracked invite resumes joining after sign-in", async ({ page }) => {
+  const calls = await setup(page, "T44LMS");
+  await page.goto("/j/the44v2");
+  await page.getByRole("button", { name: "Join The 44 v2" }).click();
+  await page.waitForURL("**/login?next=**");
+  expect(new URL(page.url()).searchParams.get("next")).toBe("/private/join?code=T44LMS&utm_source=twitter&utm_campaign=the44");
+  await signIn(page);
+  await page.waitForURL("**/make-pick");
+  expect(calls.joins[0]).toMatchObject({ join_code: "T44LMS", preserve_existing_membership: true, joinAttribution: {
+    source: "twitter", campaign: "the44", joinCode: "T44LMS",
+  } });
+});
+
+test("Mark desktop keeps the branded hero and join action", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await setup(page, "MARKV2");
+  await page.goto("/j/mark-fpl-rollover");
+  const hero = page.getByRole("heading", { name: "£50 Rollover" }).locator("xpath=ancestor::section");
+  await expect(hero.getByRole("img", { name: "Mark FPL logo" })).toBeVisible();
+  await expect(hero.getByRole("button", { name: "Join Mark's £50 LMS" })).toBeVisible();
+  await expect(hero.getByText(/First picks lock:/)).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
 async function setup(page: Page, code = "FCCLMS", deadline: string | null = "2026-10-23T17:30:00Z", advertising: "accepted" | "rejected" | null = "accepted", mockUmami = true) {
   await page.clock.setFixedTime(new Date("2026-10-21T12:00:00Z"));
   let authenticated = false;
-  const league = { id: code === "MARKV2" ? markLeagueId : "acquisition-league", name: code === "MARKV2" ? "Mark FPL v2" : code === "FCCLMS" ? "FCC £100 Last Man Standing" : "Other Club", join_code: code, current_round: 1, status: "active", is_public: false, managed_theme: code === "MARKV2" ? markTheme : theme };
+  const league = { id: code === "MARKV2" ? markLeagueId : "acquisition-league", name: code === "MARKV2" ? "Mark FPL v2" : code === "T44LMS" ? "The 44 - v2" : code === "FCCLMS" ? "FCC £100 Last Man Standing" : "Other Club", join_code: code, current_round: 1, status: "active", is_public: false, managed_theme: code === "MARKV2" ? markTheme : code === "T44LMS" ? the44Theme : theme };
   const round = { id: "round-1", league_id: league.id, round_number: 1, status: "upcoming", pick_deadline_utc: deadline };
   const teams = [{ id: "arsenal", name: "Arsenal", code: "ARS", league_id: league.id }, { id: "everton", name: "Everton", code: "EVE", league_id: league.id }];
   const members = [{ player_id: user.id, league_id: league.id, is_active: true, display_name: "Test Entrant", joined_at: "2026-10-01T12:00:00Z" }];
@@ -78,6 +114,7 @@ async function setup(page: Page, code = "FCCLMS", deadline: string | null = "202
   });
   await page.route("**/j/*", route => {
     if (code === "MARKV2") return route.fulfill({ status: 302, headers: { Location: markPath } });
+    if (code === "T44LMS") return route.fulfill({ status: 302, headers: { Location: "/private/join?code=T44LMS&utm_source=twitter&utm_campaign=the44" } });
     const creative = new URL(route.request().url()).pathname.split("/").pop()!.replace("fcc-paid-", "");
     return route.fulfill({ status: 302, headers: { Location: paidPath(creative) } });
   });

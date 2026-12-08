@@ -296,11 +296,11 @@ export function PrivateLeagueJoin() {
   const isFccLms = !!preview && code.trim().toUpperCase() === "FCCLMS";
   const isMarkV2 = !!preview && code.trim().toUpperCase() === "MARKV2";
   const isThe44 = !!preview && code.trim().toUpperCase() === "T44LMS";
-  const isConversionLanding = isFccLms || isMarkV2;
+  const isConversionLanding = isFccLms || isMarkV2 || isThe44;
   const primary = isMarkV2 ? "#210747" : isHexColour(theme?.primaryColour, "#0f766e");
   const secondary = isMarkV2 ? "#F7E600" : isHexColour(theme?.secondaryColour, "#0f172a");
-  const title = isMarkV2 ? "£50 Rollover" : theme?.displayName || preview?.name || "Private league";
-  const ctaLabel = isMarkV2 ? "Join Mark's £50 LMS" : isFccLms ? "PLAY FREE — MAKE YOUR PICK" : theme?.hostName ? `JOIN ${theme.hostName.toUpperCase()}'S LEAGUE` : "JOIN LEAGUE";
+  const title = isMarkV2 ? "£50 Rollover" : isThe44 ? `£${THE44_PRIZE_GBP} prize pot` : theme?.displayName || preview?.name || "Private league";
+  const ctaLabel = isMarkV2 ? "Join Mark's £50 LMS" : isThe44 ? "Join The 44 v2" : isFccLms ? "PLAY FREE — MAKE YOUR PICK" : theme?.hostName ? `JOIN ${theme.hostName.toUpperCase()}'S LEAGUE` : "JOIN LEAGUE";
   const joinForm = (
     <form onSubmit={handleSubmit} className="mt-4 space-y-3">
       {profileRequired && (
@@ -364,12 +364,11 @@ export function PrivateLeagueJoin() {
               </div>
               <h1 className="mt-3 text-2xl font-bold uppercase leading-tight tracking-[0.04em] sm:text-4xl">{title}</h1>
               {!isConversionLanding && !/last man standing/i.test(title) && <p className="mt-1 text-sm font-semibold uppercase tracking-wide text-white/90">Last Man Standing</p>}
-              {isThe44 && <div className="mt-3 inline-block rounded-xl border border-emerald-200/50 bg-emerald-400 px-3 py-2 text-slate-950"><p className="text-lg font-extrabold leading-tight">£{THE44_PRIZE_GBP} prize pot</p><p className="text-xs font-bold">Free to enter</p></div>}
-              {isMarkV2 && <p className="mt-1 text-sm font-semibold text-white/85">{theme?.displayName || preview.name}</p>}
+              {(isMarkV2 || isThe44) && <p className="mt-1 text-sm font-semibold text-white/85">{isThe44 ? `${theme?.displayName || preview.name} · Last Man Standing` : theme?.displayName || preview.name}</p>}
               {isConversionLanding ? (
                 <>
-                  <p className={`mt-2 text-xs font-bold uppercase tracking-wide ${isMarkV2 ? "text-[#F7E600]" : "text-emerald-100"}`}>{isMarkV2 ? "Free Entry · Starts FPL GW9" : "FREE TO ENTER · NO CARD REQUIRED"}</p>
-                  <p className="mt-2 text-sm text-white/85">{isMarkV2 ? "Pick a Premier League team to win each round. Survive and progress." : "Think you know Premier League football?"}</p>
+                  <p className={`mt-2 text-xs font-bold uppercase tracking-wide ${isMarkV2 ? "text-[#F7E600]" : "text-emerald-100"}`}>{isMarkV2 ? "Free Entry · Starts FPL GW9" : isThe44 ? "Free to enter" : "FREE TO ENTER · NO CARD REQUIRED"}</p>
+                  <p className="mt-2 text-sm text-white/85">{isMarkV2 || isThe44 ? "Pick a Premier League team to win each round. Survive and progress." : "Think you know Premier League football?"}</p>
                   {joinForm}
                   <p className="mt-3 text-sm text-white/85">
                     {preview.current_round === 1 ? "First picks lock:" : "Picks lock:"}{" "}
