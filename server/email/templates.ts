@@ -69,6 +69,15 @@ export function renderServiceEmail(candidate: ServiceEmailCandidate, origin: str
       rolloverInvitation: invitation,
     }) };
   }
+  if (candidate.eventType === "pick_reminder_2h") {
+    const deadline = `${formatDeadline(candidate.deadlineUtc)} (UK time)`;
+    const bodyText = `You haven't picked for Round ${candidate.roundNumber} of ${league}.\n\nMake your pick before ${deadline}.`;
+    return { subject: "Your FCC pick closes in 2 hours ⚽", ...shell({
+      origin, leagueName: league, roundNumber: candidate.roundNumber, status: "MAKE YOUR PICK",
+      bodyHtml: `<p>You haven't picked for <strong>Round ${candidate.roundNumber}</strong> of ${escapeHtml(league)}.</p><p>Make your pick before <strong>${escapeHtml(deadline)}</strong>.</p>`,
+      bodyText, cta: "Make Your Pick", url: pickUrl(origin, candidate.leagueId),
+    }) };
+  }
   if (candidate.eventType === "pick_reminder") {
     const url = pickUrl(origin, candidate.leagueId);
     const deadline = formatDeadline(candidate.deadlineUtc);

@@ -1,4 +1,4 @@
-import { parseResultEmailStartAt, parseResultEmailExceptionRoundIds, reminderCandidates, resultCandidates, type LeagueEmailSnapshot } from "./eligibility.js";
+import { parseResultEmailStartAt, parseResultEmailExceptionRoundIds, reminderCandidates, twoHourReminderCandidates, resultCandidates, type LeagueEmailSnapshot } from "./eligibility.js";
 import { marketingPreferenceState } from "../../src/lib/marketingConsent.js";
 import type { CandidateDiscovery, ServiceEmailRepository } from "./serviceEmailProcessor.js";
 import type { DeliveryClaim, ServiceEmailCandidate } from "./types.js";
@@ -30,6 +30,7 @@ async function loadPages<T>(
 
 export function createSupabaseServiceEmailRepository(supabase: any, options: {
   resultsStartAt?: string; resultsExceptionRoundIds?: string;
+  twoHourRemindersEnabled?: boolean;
 } = {}): ServiceEmailRepository {
   const resultsStartAt = parseResultEmailStartAt(options.resultsStartAt);
   const exceptionRoundIds = parseResultEmailExceptionRoundIds(options.resultsExceptionRoundIds);
@@ -55,10 +56,10 @@ export function createSupabaseServiceEmailRepository(supabase: any, options: {
     return { league, rounds, memberships, picks, teams };
   }
 
-  async function discover(now: Date): Promise<CandidateDiscovery> {
+  async function discover(now: Date, twoHourNow: Date = now): Promise<CandidateDiscovery> {
     const reminderStart = new Date(now.getTime() + 20 * 60 * 60 * 1000).toISOString();
     const reminderEnd = new Date(now.getTime() + 28 * 60 * 60 * 1000).toISOString();
-    const [reminderRounds, finalizedRounds, exceptionRounds] = await Promise.all([
+    const [reminderRounds, finalizedRounds, exceptionRounds, twoHourRounds] = await Promise.all([
       loadPages<{ id: string; league_id: string }>("Reminder round discovery failed", (from, to) => supabase.from("rounds").select("id,league_id").eq("status", "upcoming")
         .is("finalized_at", null).gte("pick_deadline_utc", reminderStart).lte("pick_deadline_utc", reminderEnd)
         .order("id").range(from, to)),
@@ -68,6 +69,12 @@ export function createSupabaseServiceEmailRepository(supabase: any, options: {
         ? loadPages<{ id: string; league_id: string }>("Exception round discovery failed", (from, to) => supabase.from("rounds").select("id,league_id").eq("status", "completed")
           .not("finalized_at", "is", null).in("id", [...exceptionRoundIds]).order("id").range(from, to))
         : Promise.resolve([]),
+      options.twoHourRemindersEnabled === true
+        ? loadPages<{ id: string; league_id: string }>("Two-hour round discovery failed", (from, to) => supabase.from("rounds")
+          .select("id,league_id").eq("status", "upcoming").is("finalized_at", null)
+          .gte("pick_deadline_utc", new Date(twoHourNow.getTime() + 105 * 60_000).toISOString())
+          .lte("pick_deadline_utc", new Date(twoHourNow.getTime() + 120 * 60_000).toISOString())
+          .order("id").range(from, to)) : Promise.resolve([]),
     ]);
     const snapshots = new Map<string, Promise<LeagueEmailSnapshot | null>>();
     const snapshot = (leagueId: string) => {
@@ -75,6 +82,11 @@ export function createSupabaseServiceEmailRepository(supabase: any, options: {
       return snapshots.get(leagueId)!;
     };
     const candidates: ServiceEmailCandidate[] = [];
+    // Give the short window priority without changing the order of existing events.
+    for (const round of twoHourRounds) {
+      const leagueSnapshot = await snapshot(round.league_id);
+      if (leagueSnapshot) candidates.push(...twoHourReminderCandidates(leagueSnapshot, round.id, twoHourNow));
+    }
     for (const round of reminderRounds) {
       const leagueSnapshot = await snapshot(round.league_id);
       if (leagueSnapshot) candidates.push(...reminderCandidates(leagueSnapshot, round.id));
@@ -128,6 +140,17 @@ export function createSupabaseServiceEmailRepository(supabase: any, options: {
     async recheck(candidate, now) {
       const snapshot = await loadSnapshot(candidate.leagueId);
       if (!snapshot) return false;
+      if (candidate.eventType === "pick_reminder_2h") {
+        const round = snapshot.rounds.find(entry => entry.id === candidate.roundId);
+        if (round) candidate.deadlineUtc = round.pick_deadline_utc;
+        if (options.twoHourRemindersEnabled !== true
+          || !twoHourReminderCandidates(snapshot, candidate.roundId, now).some(entry => entry.playerId === candidate.playerId)) return false;
+        // A targeted final read also catches picks arriving during the snapshot
+        // reads, and suppresses any row even if its league_id is inconsistent.
+        const picks = await requireData<Array<{ id: string }>>(supabase.from("picks").select("id")
+          .eq("round_id", candidate.roundId).eq("player_id", candidate.playerId).limit(1), "Final two-hour pick lookup failed");
+        return picks.length === 0;
+      }
       if (candidate.eventType === "pick_reminder") {
         const round = snapshot.rounds.find(entry => entry.id === candidate.roundId);
         if (round) candidate.deadlineUtc = round.pick_deadline_utc;

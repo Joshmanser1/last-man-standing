@@ -1,4 +1,4 @@
-export type ServiceEmailEvent = "pick_reminder" | "round_result";
+export type ServiceEmailEvent = "pick_reminder" | "pick_reminder_2h" | "round_result";
 export type ServiceEmailOutcome =
   | "through"
   | "eliminated_loss"
@@ -29,6 +29,7 @@ export type DeliveryClaim = { id: string; claimToken: string; attemptCount: numb
 export type OutboundEmail = { to: string; subject: string; html: string; text: string; idempotencyKey: string };
 
 export type ServiceEmailSummary = {
+  twoHourRemindersSent?: number;
   deferred?: number;
   expiredReminders?: number;
   providerBlockedUntil?: string;

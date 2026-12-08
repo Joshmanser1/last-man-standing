@@ -34,6 +34,7 @@ type ManagedThemePreview = {
   tagline?: string;
 };
 
+const THE44_PRIZE_GBP = 50;
 const PENDING_DISPLAY_NAME_KEY = "fcc_pending_display_name";
 
 function readPendingDisplayName() {
@@ -294,6 +295,7 @@ export function PrivateLeagueJoin() {
   // Scope by the successfully resolved invite code, never by a tracking slug.
   const isFccLms = !!preview && code.trim().toUpperCase() === "FCCLMS";
   const isMarkV2 = !!preview && code.trim().toUpperCase() === "MARKV2";
+  const isThe44 = !!preview && code.trim().toUpperCase() === "T44LMS";
   const isConversionLanding = isFccLms || isMarkV2;
   const primary = isMarkV2 ? "#210747" : isHexColour(theme?.primaryColour, "#0f766e");
   const secondary = isMarkV2 ? "#F7E600" : isHexColour(theme?.secondaryColour, "#0f172a");
@@ -361,6 +363,7 @@ export function PrivateLeagueJoin() {
                 </div>
               </div>
               <h1 className={`${isConversionLanding ? "mt-4" : "mt-7"} text-3xl font-bold uppercase leading-tight tracking-[0.04em] sm:text-4xl`}>{title}</h1>
+              {isThe44 && <div className="mt-4 rounded-2xl border border-emerald-200/50 bg-emerald-400 px-4 py-3 text-slate-950"><p className="text-2xl font-extrabold">£{THE44_PRIZE_GBP} prize pot</p><p className="mt-1 text-sm font-bold">Free to enter</p></div>}
               {isMarkV2 && <p className="mt-1 text-sm font-semibold text-white/85">{theme?.displayName || preview.name}</p>}
               {isConversionLanding ? (
                 <>
@@ -395,6 +398,7 @@ export function PrivateLeagueJoin() {
               <h2 className="text-base font-bold text-slate-900">Last Man Standing</h2>
               <ul className="mt-2 space-y-1 text-sm leading-6 text-slate-600"><li>Pick one Premier League team each round.</li><li>Win and you survive.</li><li>Draw, lose or miss your pick and you're out.</li><li>You can't reuse a team.</li></ul>
             </div>
+            {isThe44 && <div className="mt-5 border-t border-slate-100 pt-5"><h2 className="text-base font-bold text-slate-900">Prize &amp; Payment</h2><p className="mt-2 text-sm leading-6 text-slate-600">The £{THE44_PRIZE_GBP} prize pot is jointly funded by The 44 and FCC. The prize can be paid via bank transfer, PayPal or an agreed gift voucher.</p><p className="mt-2 text-sm leading-6 text-slate-600">If no players survive a round, there is no winner and the competition awaits a rollover decision.</p></div>}
             {!isConversionLanding && joinForm}
           </section>
         </>

@@ -1,5 +1,6 @@
 import type { ServiceEmailCandidate, ServiceEmailOutcome } from "./types.js";
 import { markRolloverLeagueId, markRolloverRoundId } from "./types.js";
+import { reminderInWindow } from "./retryPolicy.js";
 
 export type LeagueEmailSnapshot = {
   league: { id: string; name: string; current_round: number; status?: string | null; is_test?: boolean | null };
@@ -36,6 +37,35 @@ export function reminderCandidates(snapshot: LeagueEmailSnapshot, roundId: strin
       eventType: "pick_reminder", outcome: null, deadlineUtc: round.pick_deadline_utc,
       teamName: null, survivorsRemaining: null,
     }));
+}
+
+/** Future participation must be proven; historical result-email inference is separate. */
+export function twoHourReminderCandidates(snapshot: LeagueEmailSnapshot, roundId: string, now: Date): ServiceEmailCandidate[] {
+  const round = snapshot.rounds.find(entry => entry.id === roundId);
+  if (!round || round.league_id !== snapshot.league.id || !Number.isInteger(round.round_number)
+    || round.round_number < 1 || !["upcoming", "active", "running"].includes(snapshot.league.status ?? "")
+    || !reminderInWindow(round.pick_deadline_utc, now, "pick_reminder_2h")) return [];
+
+  const teams = new Set(snapshot.teams.map(team => team.id));
+  return reminderCandidates(snapshot, roundId).filter(candidate => {
+    const memberships = snapshot.memberships.filter(member => member.player_id === candidate.playerId);
+    if (memberships.length !== 1) return false;
+    const joinedAt = Date.parse(memberships[0].joined_at ?? "");
+    if (!Number.isFinite(joinedAt) || joinedAt > now.getTime()) return false;
+    for (let number = 1; number < round.round_number; number++) {
+      const previous = snapshot.rounds.filter(entry => entry.league_id === snapshot.league.id && entry.round_number === number);
+      if (previous.length !== 1) return false;
+      const prior = previous[0];
+      const deadline = Date.parse(prior.pick_deadline_utc);
+      const finalised = Date.parse(prior.finalized_at ?? "");
+      if (prior.status !== "completed" || !Number.isFinite(deadline) || deadline > now.getTime()
+        || joinedAt > deadline || !Number.isFinite(finalised) || finalised > now.getTime()) return false;
+      const picks = snapshot.picks.filter(pick => pick.round_id === prior.id && pick.player_id === candidate.playerId);
+      if (picks.length !== 1 || picks[0].status !== "through" || picks[0].reason != null
+        || !picks[0].team_id || !teams.has(picks[0].team_id)) return false;
+    }
+    return true;
+  }).map(candidate => ({ ...candidate, eventType: "pick_reminder_2h" }));
 }
 
 // Require an explicit UTC instant, never a deployment-time default or a local date.

@@ -1,3 +1,5 @@
+import type { ServiceEmailEvent } from "./types.js";
+
 export class ResendDeliveryError extends Error {
   readonly provider = "resend";
   constructor(message: string, readonly status: number | null, readonly code: string,
@@ -37,7 +39,16 @@ export function deliveryFailure(error: unknown, attempt: number, now: Date): Del
     nextAttemptAt: kind === "permanent" ? null : new Date(Math.max(now.getTime() + delay, Number.isFinite(retryAt) ? retryAt : 0)).toISOString() };
 }
 
-export function reminderInWindow(deadlineUtc: string, now: Date) {
+export function isPickReminder(event: ServiceEmailEvent): event is "pick_reminder" | "pick_reminder_2h" {
+  return event === "pick_reminder" || event === "pick_reminder_2h";
+}
+
+export function reminderWindowExpired(deadlineUtc: string, now: Date, event: ServiceEmailEvent) {
+  return Date.parse(deadlineUtc) - now.getTime() < (event === "pick_reminder_2h" ? 105 : 20 * 60) * 60_000;
+}
+
+export function reminderInWindow(deadlineUtc: string, now: Date, event: ServiceEmailEvent = "pick_reminder") {
   const remaining = Date.parse(deadlineUtc) - now.getTime();
+  if (event === "pick_reminder_2h") return remaining >= 105 * 60_000 && remaining <= 120 * 60_000;
   return remaining >= 20 * 60 * 60_000 && remaining <= 28 * 60 * 60_000;
 }

@@ -70,6 +70,7 @@ async function runConfiguredServiceEmails(supabase: any, now: Date): Promise<Ser
     const summary = await processServiceEmails({
       enabled, appOrigin, pilotAllowlist: process.env.SERVICE_EMAIL_PILOT_ALLOWLIST,
       now, repository: createSupabaseServiceEmailRepository(supabase, {
+        twoHourRemindersEnabled: process.env.SERVICE_EMAIL_2H_REMINDERS_ENABLED === "true",
         resultsStartAt: process.env.SERVICE_EMAIL_RESULTS_START_AT,
         resultsExceptionRoundIds: process.env.SERVICE_EMAIL_RESULTS_EXCEPTION_ROUND_IDS,
       }),

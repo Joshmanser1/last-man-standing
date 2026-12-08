@@ -20,6 +20,32 @@ const markTheme = {
 };
 const markPath = "/private/join?code=MARKV2&utm_source=twitter&utm_medium=creator&utm_campaign=mark_fpl_rollover_oct26&utm_content=mark_fpl_post";
 
+for (const width of [375, 1280]) {
+  test(`T44LMS ${width}px: prize and rules appear before joining`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await setup(page, "T44LMS");
+    await page.goto("/private/join?code=T44LMS&utm_source=twitter&utm_campaign=the44");
+    const banner = page.getByText("£50 prize pot", { exact: true });
+    await expect(banner).toBeVisible();
+    await expect(page.getByText("Free to enter", { exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Prize & Payment" })).toBeVisible();
+    await expect(page.getByText(/jointly funded by The 44 and FCC/)).toBeVisible();
+    await expect(page.getByText(/bank transfer, PayPal or an agreed gift voucher/)).toBeVisible();
+    await expect(page.getByText(/no players survive a round/)).toBeVisible();
+    const bannerBox = await banner.boundingBox();
+    const buttonBox = await page.getByRole("button", { name: /join .*league/i }).boundingBox();
+    expect(bannerBox!.y).toBeLessThan(buttonBox!.y);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  });
+}
+
+test("The 44 prize terms do not appear on other invites", async ({ page }) => {
+  await setup(page, "OTHER");
+  await page.goto("/private/join?code=OTHER");
+  await expect(page.getByRole("heading", { name: "Prize & Payment" })).toHaveCount(0);
+  await expect(page.getByText("£50 prize pot", { exact: true })).toHaveCount(0);
+});
+
 async function setup(page: Page, code = "FCCLMS", deadline: string | null = "2026-10-23T17:30:00Z", advertising: "accepted" | "rejected" | null = "accepted", mockUmami = true) {
   await page.clock.setFixedTime(new Date("2026-10-21T12:00:00Z"));
   let authenticated = false;
