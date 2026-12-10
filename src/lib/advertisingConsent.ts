@@ -51,6 +51,7 @@ export function clearAdvertisingAttribution() {
 }
 
 export function advertisingTrackingAllowed(): boolean {
+  if (/^\/(?:demo(?:\/|$)|admin\/prospect-demos(?:\/|$))/.test(window.location.pathname)) return false;
   if (readAdvertisingConsent()?.choice !== "accepted") return false;
   const url = new URL(window.location.href);
   const credentials = /(?:^|[?&#])(?:access_token|refresh_token|id_token|token_hash|token|email)=/i;

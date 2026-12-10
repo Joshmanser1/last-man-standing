@@ -1,3 +1,4 @@
+import prospectDemoHandler from "../server/prospectDemo.js";
 import { validDisplayName } from "../src/lib/displayName.js";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
@@ -607,6 +608,11 @@ export default async function handler(req: Req, res: Res) {
   const action = typeof payload?.action === "string" ? payload.action.trim() : "";
   if (!action) {
     return sendJson(res, 400, { error: "Missing required field: action" });
+  }
+
+  // Demo actions have their own public-view and site-admin authorization rules.
+  if (action.startsWith("prospect-demo:")) {
+    return prospectDemoHandler({ method: req.method, headers: req.headers, body: { ...payload, action: action.slice("prospect-demo:".length) } }, res);
   }
 
   const ctx = await authenticateUser(req, res);

@@ -1,6 +1,33 @@
 <!doctype html>
 <html lang="en">
   <head>
+    <script>
+      // Remove demo credentials before application or third-party scripts run.
+      (function () {
+        var path = location.pathname;
+        var match = /^\/demo(?:\/([a-f0-9]{64}))?\/?$/i.exec(path);
+        if (match) {
+          var token = match[1] || location.hash.slice(1);
+          try { if (/^[a-f0-9]{64}$/i.test(token)) sessionStorage.setItem('fcc_prospect_demo_token', token); else if (token) sessionStorage.removeItem('fcc_prospect_demo_token'); } catch (_) {}
+          history.replaceState(history.state, '', '/demo');
+          var robots = document.createElement('meta'); robots.name = 'robots'; robots.content = 'noindex, nofollow, noarchive'; document.head.appendChild(robots);
+          var referrer = document.createElement('meta'); referrer.name = 'referrer'; referrer.content = 'no-referrer'; document.head.appendChild(referrer);
+        }
+        // A fresh document unloads previously active tracking before a demo renders.
+        ['pushState', 'replaceState'].forEach(function (method) {
+          var original = history[method];
+          history[method] = function (state, unused, target) {
+            if (target != null) {
+              var next = new URL(target, location.href);
+              if (next.origin === location.origin && /^\/(?:demo(?:\/|$)|admin\/prospect-demos(?:\/|$))/.test(next.pathname) && next.href !== location.href) {
+                location.assign(next.href); return;
+              }
+            }
+            return original.apply(this, arguments);
+          };
+        });
+      })();
+    </script>
     <!-- === Fonts === -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

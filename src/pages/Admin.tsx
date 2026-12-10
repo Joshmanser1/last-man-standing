@@ -1264,6 +1264,7 @@ export function Admin() {
   if (!selectedLeagueId || !league) {
     return (
       <div data-testid="admin-page" className="admin-page min-h-screen grid place-items-center p-6">
+        <a href="/admin/prospect-demos" className="text-emerald-700 underline">Prospect demo builder</a>
         <CreateGamePanel
           onCreated={(lg) => {
             handleFounderLeagueCreated(lg);
@@ -1282,6 +1283,7 @@ export function Admin() {
   return (
     <div data-testid="admin-page" className="admin-page min-h-screen flex items-start justify-center p-4">
       <div className="w-full max-w-5xl bg-white rounded-2xl shadow-lg p-6 sm:p-8">
+        <a href="/admin/prospect-demos" className="mb-4 inline-block text-emerald-700 underline">Prospect demo builder</a>
         {/* Top bar: game selector + create */}
         <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between mb-6">
           <div className="flex items-center gap-2 min-w-[220px]">

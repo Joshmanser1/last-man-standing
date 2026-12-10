@@ -1,0 +1,23 @@
+﻿# Prospect demos
+
+## Database and deployment
+
+Do not deploy until the target project's existing objects and permissions have been reviewed. For a fresh install, check `select to_regclass('public.prospect_demos');` in the correct Supabase project; it must return null. Apply `sql/2026-12-10-prospect-demos.sql` once, then `sql/2026-12-10-prospect-demo-revocation.sql`. If the original table migration was already applied, verify its schema and apply only the revocation migration. The latter adds a nullable column and grants the service role update on that column only. Confirm RLS and direct role permissions after applying. Neither migration touches real league tables.
+
+Vercel needs the existing server variables `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and `SUPABASE_ANON_KEY` (or `VITE_SUPABASE_ANON_KEY`), plus the existing frontend `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`. No new variables are required. Never expose the service-role key as a VITE variable. Confirm the two Supabase URLs refer to the same project. Deploy a preview first, then verify Vercel actually serves `X-Robots-Tag: noindex, nofollow, noarchive`, `Referrer-Policy: no-referrer`, and `Cache-Control: no-store` on both `/demo` and `/demo/<token>`; verify the demo-specific Content-Security-Policy blocks tracking hosts, and ordinary pages retain their current headers. Verify API responses are no-store. Do not deploy until reviewed.
+
+## Use
+
+Site admins can open Admin > Prospect demo builder. Enter one name per line for a batch; branding and expiry apply to every name. Logo URLs must be public object URLs from the existing admin-managed `managed-branding/managed-league-branding` Supabase Storage path, using the generated `logo-<id>.png`, `.jpg`, or `.webp` names. Uploads can be made using the existing managed league branding tool. Only use assets you control. Logo loading rejects redirects, uses no referrer or credentials, validates image type and size, and falls back to text when unavailable or invalid. Verify the bucket's CORS settings on the deployed project.
+
+The list shows active, expired and revoked demos; confirm Revoke to disable a link for subsequent requests. Records are retained. Export includes the latest 1,000 records, including expired and revoked links. Links are bearer secrets: anyone with one can view the demo until expiry or revocation. Share CSV files accordingly. Revocation or expiry cannot erase a page already displayed in a visitor's browser. Arrange retention or manual deletion separately.
+
+New links place the token in the URL fragment, which is not sent in the initial HTTP request. The demo removes it from the address bar before application scripts load and stores it in session storage for reloads, so copy links from the admin list or CSV, not the demo address bar. Browser session storage must be available. Existing path-based links are accepted but can appear in web-server request logs; avoid distributing them. Tokens are transmitted to the FCC API in a POST body and used by the server to query Supabase; restrict access to request/database logs and do not log request bodies or query URLs. Disable platform request-body logging and inspect monitoring configuration for URL or query logging. Demo requests use namespaced actions in the existing `/api/admin` function; the public view and admin actions retain separate authorization checks. The demo and builder do not initialize optional tracking or Sentry; SPA entry forces a new document to unload previously running trackers. This does not control browser extensions or recipient screenshots.
+
+Picks are simulated locally, are not saved and do not create league, membership, pick, statistics or email records. Teams are illustrative static examples. Prize text is explicitly labelled as an example throughout the demo. No account is required to view a valid link.
+
+## Verification and recovery
+
+Run `npm run test:prospect-demos` on Node 22 with type stripping support, `npm run build`, and `npx playwright test e2e/prospect-demo.spec.ts`. In a deployed preview test direct and in-app navigation with accepted consent, inspect third-party requests for tokens, verify HTML headers and logo rejection/fallback, and exercise an admin revoke and non-admin denial. Check an existing real league join and pick in an appropriate test league. Repeat a short smoke test after release.
+
+For rollback, restore the previous Vercel production deployment and verify league functionality. The isolated demo table may remain in place. Dropping it deletes all demo records and should be a separate reviewed decision. Do not roll back or alter unrelated production data.

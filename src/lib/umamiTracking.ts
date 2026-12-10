@@ -22,7 +22,7 @@ export function initializeUmami() {
   // The existing Cloud tracker stores individual page/session/funnel events. It
   // is not an independently configured aggregate-only statistical pipeline.
   window.fccUmamiBeforeSend = (_type, payload) => {
-    if (!advertisingTrackingAllowed()) return false;
+    if (!advertisingTrackingAllowed() || /\/demo(?:\/|[#?]|$)|[a-f0-9]{64}/i.test(JSON.stringify(payload))) return false;
     const result = { ...payload };
     // Preserve consented campaign dimensions, not arbitrary URLs or auth next/tokens.
     for (const key of ["url", "referrer"]) {

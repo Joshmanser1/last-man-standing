@@ -9,6 +9,7 @@ import { RequireAdmin } from "./components/RequireAdmin";
 import { captureAttribution } from "./lib/attribution";
 import { AdvertisingConsent } from "./components/AdvertisingConsent";
 import { Privacy } from "./pages/Privacy";
+import { ProspectDemo, ProspectDemoAdmin } from "./pages/ProspectDemo";
 
 // Pages
 import LandingPage from "./pages/LandingPage";
@@ -37,7 +38,7 @@ function AppInner() {
   const location = useLocation();
 
   useEffect(() => {
-    captureAttribution(location.pathname, location.search);
+    if (!/^\/(?:demo(?:\/|$)|admin\/prospect-demos(?:\/|$))/.test(location.pathname)) captureAttribution(location.pathname, location.search);
   }, [location.pathname, location.search]);
 
   // One-time: allow ?dev=1 to enable switcher for this browser and clean URL
@@ -79,11 +80,12 @@ function AppInner() {
   // The preview stays isolated from header data/auth work in local development.
   const noChromeRoutes = ["/login"];
   const isOutboundRedirect = location.pathname.startsWith("/t/");
-  const isNoChrome = noChromeRoutes.includes(location.pathname) || isDevPreview || isOutboundRedirect;
+  const isDemo = /^\/demo(?:\/|$)/.test(location.pathname);
+  const isNoChrome = noChromeRoutes.includes(location.pathname) || isDevPreview || isOutboundRedirect || isDemo;
 
   // Routes that are full-bleed (no container wrapper)
   const fullBleedRoutes = ["/", "/login"];
-  const isFullBleed = fullBleedRoutes.includes(location.pathname) || isOutboundRedirect;
+  const isFullBleed = fullBleedRoutes.includes(location.pathname) || isOutboundRedirect || isDemo;
   const isAdminRoute = location.pathname === "/admin";
 
   return (
@@ -96,6 +98,9 @@ function AppInner() {
           {/* Public */}
           <Route path="/" element={<LandingPage />} />
           <Route path="/home" element={<Home />} />
+          <Route path="/demo" element={<ProspectDemo />} />
+          <Route path="/demo/:token" element={<ProspectDemo />} />
+          <Route path="/admin/prospect-demos" element={<RequireAdmin><ProspectDemoAdmin /></RequireAdmin>} />
           <Route path="/login" element={<Login />} />
           <Route path="/privacy" element={<Privacy />} />
           <Route path="/t/:slug" element={<OutboundRedirect />} />
@@ -195,7 +200,7 @@ function AppInner() {
       )}
 
       {/* Dev switcher visible on every route (incl. /login) */}
-      {SWITCHER_ENABLED && !isDevPreview && <DevUserSwitcher />}
+      {SWITCHER_ENABLED && !isDevPreview && !isDemo && <DevUserSwitcher />}
     </>
   );
 }
@@ -205,7 +210,7 @@ export default function App() {
     <BrowserRouter>
       <ToastProvider>
         <AppInner />
-        <AdvertisingConsent />
+        {!/^\/(?:demo(?:\/|$)|admin\/prospect-demos(?:\/|$))/.test(window.location.pathname) && <AdvertisingConsent />}
       </ToastProvider>
     </BrowserRouter>
   );
