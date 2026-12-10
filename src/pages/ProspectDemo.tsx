@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import ManagedLeagueHero from "../components/ManagedLeagueHero";
+import { TeamBadge } from "../components/TeamBadge";
 import { postJsonWithAuth } from "../lib/apiAuth";
 
 type Demo = { prospect_name: string; token: string; expires_at: string; created_at: string; revoked_at: string | null };
@@ -68,7 +69,21 @@ export function ProspectDemoAdmin() {
     <p>Showing up to 1,000 most recent links, including expired demos.</p><ul className="space-y-3">{demos.map(d => <li key={d.token} className="rounded-xl border bg-white p-4 text-slate-900"><strong>{d.prospect_name}</strong> <span> - {d.revoked_at ? "Revoked" : new Date(d.expires_at).getTime() <= Date.now() ? "Expired" : "Active"} - expires {new Date(d.expires_at).toLocaleString()}</span> {!d.revoked_at && <button type="button" disabled={busy} onClick={() => void revoke(d)} className="ml-2 underline">Revoke</button>}<div className="break-all"><a className="text-emerald-700 underline" href={link(d.token)}>{link(d.token)}</a></div></li>)}</ul>
   </div>;
 }
-const teams = ["Arsenal", "Aston Villa", "Bournemouth", "Brentford", "Brighton", "Chelsea", "Crystal Palace", "Everton", "Fulham", "Liverpool", "Manchester City", "Newcastle"];
+// Illustrative fixtures only: no league, fixture or pick data is loaded or saved.
+const teams = [
+  { name: "Arsenal", code: "ARS", opponent: "Brighton", venue: "H" },
+  { name: "Aston Villa", code: "AVL", opponent: "Newcastle", venue: "H" },
+  { name: "Bournemouth", code: "BOU", opponent: "Everton", venue: "H" },
+  { name: "Brentford", code: "BRE", opponent: "Fulham", venue: "H" },
+  { name: "Brighton", code: "BHA", opponent: "Arsenal", venue: "A" },
+  { name: "Chelsea", code: "CHE", opponent: "Liverpool", venue: "H" },
+  { name: "Crystal Palace", code: "CRY", opponent: "Manchester City", venue: "H" },
+  { name: "Everton", code: "EVE", opponent: "Bournemouth", venue: "A" },
+  { name: "Fulham", code: "FUL", opponent: "Brentford", venue: "A" },
+  { name: "Liverpool", code: "LIV", opponent: "Chelsea", venue: "A" },
+  { name: "Manchester City", code: "MCI", opponent: "Crystal Palace", venue: "A" },
+  { name: "Newcastle", code: "NEW", opponent: "Aston Villa", venue: "A" },
+] as const;
 export function ProspectDemo() {
   const { token: legacyToken } = useParams();
   const [token] = useState(() => { try { return sessionStorage.getItem("fcc_prospect_demo_token") || legacyToken || ""; } catch { return legacyToken || ""; } });
@@ -103,12 +118,53 @@ export function ProspectDemo() {
   }, [token]);
   if (error) return <main className="container-page py-12" role="alert"><h1 className="text-2xl font-bold">Demo unavailable</h1><p>{error}</p></main>;
   if (!demo) return <main className="container-page py-12">Loading demo…</main>;
-  const colour = demo.secondary_colour || "#059669";
-  return <main className="fcc-landing-shell min-h-screen text-white"><div className="mx-auto max-w-5xl px-4 py-8"><p className="mb-4 text-sm font-bold uppercase tracking-widest">Fantasy Command Centre · Prospect demo</p>
-    <ManagedLeagueHero league={{ id: "demo", name: `${demo.prospect_name} Last-Man-Standing`, status: "upcoming", current_round: 1 }} theme={{ enabled: true, hostName: demo.prospect_name, hostLogoUrl: logo, primaryColour: demo.primary_colour || undefined, eyebrow: "Your branded competition" }} />
-    {demo.prize && <div className="mb-4 rounded-xl border border-white/30 bg-black/30 p-4"><p>Illustrative prize: <strong>{demo.prize}</strong></p><p className="mt-2 font-semibold">Example prize only. This is a demonstration competition. No prize is being offered or awarded.</p></div>}
-    {screen === "landing" && <section className="fcc-landing-panel rounded-2xl border border-white/10 p-6"><h2 className="text-3xl font-bold">Host. Join. Survive.</h2><p className="mt-4">Pick one team each round. Win and survive. Draw or lose and you&apos;re out.</p><button onClick={() => setScreen("pick")} style={{ backgroundColor: colour }} className="mt-6 rounded-lg px-5 py-3 font-bold text-white">Try making a pick</button></section>}
-    {screen === "pick" && <section className="fcc-landing-panel rounded-2xl border border-white/10 p-6"><h2 className="text-2xl font-bold">Make your pick</h2><p className="mt-2">Choose one team to win this round.</p><div className="mt-5 grid gap-3 sm:grid-cols-2 md:grid-cols-3">{teams.map(t => <button key={t} aria-pressed={team === t} onClick={() => setTeam(t)} className={`rounded-xl border p-4 text-left ${team === t ? "border-white bg-white/20" : "border-white/20"}`}>{t}</button>)}</div><button disabled={!team} onClick={() => setScreen("confirmed")} style={{ backgroundColor: colour }} className="mt-6 rounded-lg px-5 py-3 font-bold text-white disabled:opacity-50">Confirm pick</button></section>}
-    {screen === "confirmed" && <section className="fcc-landing-panel rounded-2xl border border-white/10 p-6" role="status"><h2 className="text-2xl font-bold">Pick confirmed</h2><p className="mt-3">You picked {team}. This is a simulation; no real pick has been submitted.</p><button onClick={() => setScreen("pick")} className="mt-5 underline">Try another pick</button></section>}
-    <p className="mt-6 text-sm text-white/70">Demonstration only · No account required</p></div></main>;
+  const selectedTeam = teams.find(candidate => candidate.name === team);
+  return (
+    <main className="fcc-landing-shell min-h-screen text-white">
+      <div className="mx-auto w-full max-w-2xl space-y-4 px-4 py-5 sm:py-8">
+        <p className="text-xs font-bold uppercase tracking-[0.18em] text-emerald-200">Fantasy Command Centre · Prospect demo</p>
+        <ManagedLeagueHero league={{ id: "demo", name: `${demo.prospect_name} Last-Man-Standing`, status: "upcoming", current_round: 1 }} theme={{ enabled: true, hostName: demo.prospect_name, hostLogoUrl: logo, primaryColour: demo.primary_colour || undefined, eyebrow: "Your branded competition" }} />
+
+        {demo.prize && <div className="rounded-2xl border border-white/25 bg-black/30 p-4"><p>Illustrative prize: <strong>{demo.prize}</strong></p><p className="mt-2 text-sm font-semibold">Example prize only. This is a demonstration competition. No prize is being offered or awarded.</p></div>}
+
+        {screen === "landing" && <section className="fcc-landing-panel rounded-3xl border p-4 shadow-sm sm:p-6" style={demo.secondary_colour ? { boxShadow: `inset 0 3px 0 ${demo.secondary_colour}` } : undefined}>
+          <p className="text-xs font-bold uppercase tracking-[0.16em] text-emerald-200">Sample competition details</p>
+          <div className="mt-3 grid grid-cols-2 gap-2 sm:gap-4">
+            <div className="min-w-0 rounded-xl bg-white/5 p-3"><p className="text-xs font-semibold uppercase tracking-wide text-emerald-100/70">Current round</p><p className="mt-1 text-base font-bold">Round 1</p></div>
+            <div className="min-w-0 rounded-xl bg-white/5 p-3"><p className="text-xs font-semibold uppercase tracking-wide text-emerald-100/70">Pick deadline</p><p className="mt-1 text-sm font-semibold leading-5">Saturday, 11:00 am</p></div>
+          </div>
+          <p className="mt-3 text-sm text-emerald-50/80"><strong>Players:</strong> 128</p>
+          <button type="button" onClick={() => setScreen("pick")} className="btn btn-primary mt-4 w-full py-3 font-bold">Try making a pick</button>
+          <div className="mt-5 border-t border-white/10 pt-5"><h2 className="text-base font-bold">Last Man Standing</h2><ul className="mt-2 space-y-1 text-sm leading-6 text-emerald-50/80"><li>Pick one Premier League team each round.</li><li>Win and you survive.</li><li>Draw, lose or miss your pick and you&apos;re out.</li><li>You can&apos;t reuse a team.</li></ul></div>
+        </section>}
+
+        {screen === "pick" && <section className="fcc-landing-panel rounded-2xl border p-4 sm:p-6">
+          <h1 className="text-2xl font-bold">Round 1 - Make your pick</h1>
+          <p className="mt-1 text-sm text-emerald-50/75">Sample deadline: Saturday, 11:00 am · Sample players: 128</p>
+          <p className="mt-2 text-sm text-emerald-50/75">Choose one team to win. Fixtures and times are illustrative.</p>
+          <div className="mt-5 space-y-2.5" aria-label="Choose a team">
+            {teams.map(candidate => <button key={candidate.code} type="button" data-testid="team-select-btn" onClick={() => setTeam(candidate.name)} aria-pressed={team === candidate.name} className={`pick-team-row w-full text-left ${team === candidate.name ? "pick-team-row-selected" : ""}`}>
+              <TeamBadge code={candidate.code} name={candidate.name} />
+              <span className="min-w-0 flex-1"><span className="block truncate text-sm font-bold text-white">{candidate.name}</span><span className="pick-fixture-info mt-1 text-xs text-slate-300"><span className="pick-fixture-opponent">vs {candidate.opponent}</span><span className="pick-venue">{candidate.venue}</span><span className="pick-fixture-kickoff text-slate-400">Sat, 3:00 pm</span></span></span>
+              <span className={`pick-select-mark ${team === candidate.name ? "pick-select-mark-selected" : ""}`} aria-hidden="true">{team === candidate.name ? "✓" : ""}</span>
+            </button>)}
+          </div>
+          <div className="pick-submit-panel mt-5"><button type="button" disabled={!selectedTeam} onClick={() => setScreen("confirmed")} className="btn btn-primary w-full py-3">{selectedTeam ? `Confirm pick: ${selectedTeam.name}` : "Select a team to continue"}</button></div>
+        </section>}
+
+        {screen === "confirmed" && selectedTeam && <section className="pick-success-card mx-auto max-w-xl" role="status" aria-live="polite">
+          <div className="pick-success-confetti" aria-hidden="true"><span /><span /><span /><span /><span /><span /></div>
+          <div className="pick-success-check" aria-hidden="true">✓</div>
+          <p className="pick-success-eyebrow">Pick confirmed</p>
+          <div className="pick-success-team"><TeamBadge code={selectedTeam.code} name={selectedTeam.name} /><div><h1>{selectedTeam.name}</h1><p>vs {selectedTeam.opponent} ({selectedTeam.venue}) · sample fixture</p></div></div>
+          <p className="pick-success-round">Sample round 1</p>
+          <p className="pick-success-copy">You picked {selectedTeam.name}.</p>
+          <p className="pick-success-rule">This is a simulation; no real pick has been submitted.</p>
+          <div className="mt-6 border-t border-emerald-200/20 pt-5"><h2 className="font-bold">Interested in hosting your own competition?</h2><p className="mt-2 text-sm text-emerald-50/75">Talk to FCC about a competition for your community.</p><a className="btn btn-primary mt-4 w-full py-3" href="mailto:josh@fantasycommandcentre.co.uk?subject=Hosting%20a%20Last%20Man%20Standing%20competition">Contact FCC</a></div>
+          <button type="button" onClick={() => setScreen("pick")} className="mt-5 text-sm text-emerald-100 underline">Try another pick</button>
+        </section>}
+        <p className="text-sm text-white/70">Demonstration only · No account required</p>
+      </div>
+    </main>
+  );
 }

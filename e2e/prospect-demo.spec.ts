@@ -16,7 +16,9 @@ test.beforeEach(async ({ page }) => {
 for (const navigate of ["direct", "client"]) test(`${navigate} demo keeps token private and supports mobile journey`, async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const thirdParty: string[] = [];
+  const realPickRequests: string[] = [];
   page.on("request", req => { if (!req.url().startsWith("http://localhost:5173")) thirdParty.push(req.url()); });
+  page.on("request", req => { if (req.url().includes("/api/submit-pick")) realPickRequests.push(req.url()); });
   if (navigate === "direct") await page.goto(`/demo#${token}`);
   else {
     await page.goto("/");
@@ -28,17 +30,39 @@ for (const navigate of ["direct", "client"]) test(`${navigate} demo keeps token 
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex, nofollow, noarchive");
   await expect(page.locator('meta[name="referrer"]')).toHaveAttribute("content", "no-referrer");
   await expect(page.locator("#fcc-umami, #fcc-x-pixel")).toHaveCount(0);
+  await expect(page.getByText("Sample competition details")).toBeVisible();
+  await expect(page.getByText("Saturday, 11:00 am")).toBeVisible();
   expect(page.url()).not.toContain(token);
   expect(thirdParty.some(url => url.includes(token) || url.includes("attacker.invalid"))).toBe(false);
   await expect(page.getByRole("img", { name: "Demo Club logo" })).toHaveCount(0);
   await page.getByRole("button", { name: "Try making a pick" }).click();
   await expect(page.getByText(warning)).toBeVisible();
-  await page.getByRole("button", { name: "Arsenal", exact: true }).click();
-  await page.getByRole("button", { name: "Confirm pick" }).click();
+  const arsenal = page.getByTestId("team-select-btn").filter({ has: page.getByText("Arsenal", { exact: true }) });
+  await expect(arsenal).toContainText("Brighton");
+  await expect(page.getByRole("button", { name: "Select a team to continue" })).toBeDisabled();
+  await arsenal.click();
+  await expect(arsenal).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Confirm pick: Arsenal" }).click();
   await expect(page.getByText("You picked Arsenal.", { exact: false })).toBeVisible();
+  await expect(page.locator(".pick-success-confetti")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Contact FCC" })).toHaveAttribute("href", /mailto:josh@fantasycommandcentre\.co\.uk/);
   await expect(page.getByText(warning)).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  expect(realPickRequests).toHaveLength(0);
   expect(thirdParty.some(url => url.includes(token))).toBe(false);
+});
+
+test("narrow mobile fixture rows remain usable", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto(`/demo#${token}`);
+  await page.getByRole("button", { name: "Try making a pick" }).click();
+  const palace = page.getByTestId("team-select-btn").filter({ has: page.getByText("Crystal Palace", { exact: true }) });
+  await palace.click();
+  await expect(palace).toHaveAttribute("aria-pressed", "true");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.getByRole("button", { name: "Confirm pick: Crystal Palace" }).click();
+  await expect(page.getByText(warning)).toBeVisible();
+  await expect(page.getByText("You picked Crystal Palace.")).toBeVisible();
 });
 
 test('broken approved logo falls back without following redirects', async ({ page }) => {
