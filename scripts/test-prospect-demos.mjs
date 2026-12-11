@@ -74,6 +74,8 @@ assert.equal(entries.length, 12, 'The deployed API must contain exactly 12 funct
 const config = JSON.parse(await readFile(new URL('../vercel.json', import.meta.url), 'utf8'));
 const demoHeaders = config.headers.find(h => h.source === '/demo/:path*').headers;
 for (const [key, value] of [['X-Robots-Tag', 'noindex, nofollow, noarchive'], ['Referrer-Policy', 'no-referrer'], ['Cache-Control', 'no-store']]) assert.equal(demoHeaders.find(h => h.key === key)?.value, value);
+const demoCsp = demoHeaders.find(h => h.key === 'Content-Security-Policy').value;
+assert.equal(demoCsp.match(/(?:^|;)\s*img-src\s+([^;]+)/)?.[1], "'self' data: https://resources.premierleague.com");
 const db = new PGlite();
 await db.exec("create schema auth; create table auth.users(id uuid primary key); create role anon; create role authenticated; create role service_role;");
 await db.exec(await readFile(new URL("../sql/2026-12-10-prospect-demos.sql", import.meta.url), "utf8"));

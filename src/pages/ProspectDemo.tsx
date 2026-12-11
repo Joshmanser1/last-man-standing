@@ -71,18 +71,18 @@ export function ProspectDemoAdmin() {
 }
 // Illustrative fixtures only: no league, fixture or pick data is loaded or saved.
 const teams = [
-  { name: "Arsenal", code: "ARS", opponent: "Brighton", venue: "H" },
-  { name: "Aston Villa", code: "AVL", opponent: "Newcastle", venue: "H" },
-  { name: "Bournemouth", code: "BOU", opponent: "Everton", venue: "H" },
-  { name: "Brentford", code: "BRE", opponent: "Fulham", venue: "H" },
-  { name: "Brighton", code: "BHA", opponent: "Arsenal", venue: "A" },
-  { name: "Chelsea", code: "CHE", opponent: "Liverpool", venue: "H" },
-  { name: "Crystal Palace", code: "CRY", opponent: "Manchester City", venue: "H" },
-  { name: "Everton", code: "EVE", opponent: "Bournemouth", venue: "A" },
-  { name: "Fulham", code: "FUL", opponent: "Brentford", venue: "A" },
-  { name: "Liverpool", code: "LIV", opponent: "Chelsea", venue: "A" },
-  { name: "Manchester City", code: "MCI", opponent: "Crystal Palace", venue: "A" },
-  { name: "Newcastle", code: "NEW", opponent: "Aston Villa", venue: "A" },
+  { name: "Arsenal", code: "ARS", fplTeamCode: 3, opponent: "Brighton", venue: "H" },
+  { name: "Aston Villa", code: "AVL", fplTeamCode: 7, opponent: "Newcastle", venue: "H" },
+  { name: "Bournemouth", code: "BOU", fplTeamCode: 91, opponent: "Everton", venue: "H" },
+  { name: "Brentford", code: "BRE", fplTeamCode: 94, opponent: "Fulham", venue: "H" },
+  { name: "Brighton", code: "BHA", fplTeamCode: 36, opponent: "Arsenal", venue: "A" },
+  { name: "Chelsea", code: "CHE", fplTeamCode: 8, opponent: "Liverpool", venue: "H" },
+  { name: "Crystal Palace", code: "CRY", fplTeamCode: 31, opponent: "Manchester City", venue: "H" },
+  { name: "Everton", code: "EVE", fplTeamCode: 11, opponent: "Bournemouth", venue: "A" },
+  { name: "Fulham", code: "FUL", fplTeamCode: 54, opponent: "Brentford", venue: "A" },
+  { name: "Liverpool", code: "LIV", fplTeamCode: 14, opponent: "Chelsea", venue: "A" },
+  { name: "Manchester City", code: "MCI", fplTeamCode: 43, opponent: "Crystal Palace", venue: "A" },
+  { name: "Newcastle", code: "NEW", fplTeamCode: 4, opponent: "Aston Villa", venue: "A" },
 ] as const;
 export function ProspectDemo() {
   const { token: legacyToken } = useParams();
@@ -144,7 +144,7 @@ export function ProspectDemo() {
           <p className="mt-2 text-sm text-emerald-50/75">Choose one team to win. Fixtures and times are illustrative.</p>
           <div className="mt-5 space-y-2.5" aria-label="Choose a team">
             {teams.map(candidate => <button key={candidate.code} type="button" data-testid="team-select-btn" onClick={() => setTeam(candidate.name)} aria-pressed={team === candidate.name} className={`pick-team-row w-full text-left ${team === candidate.name ? "pick-team-row-selected" : ""}`}>
-              <TeamBadge code={candidate.code} name={candidate.name} />
+              <TeamBadge code={candidate.code} fplTeamCode={candidate.fplTeamCode} name={candidate.name} referrerPolicy="no-referrer" />
               <span className="min-w-0 flex-1"><span className="block truncate text-sm font-bold text-white">{candidate.name}</span><span className="pick-fixture-info mt-1 text-xs text-slate-300"><span className="pick-fixture-opponent">vs {candidate.opponent}</span><span className="pick-venue">{candidate.venue}</span><span className="pick-fixture-kickoff text-slate-400">Sat, 3:00 pm</span></span></span>
               <span className={`pick-select-mark ${team === candidate.name ? "pick-select-mark-selected" : ""}`} aria-hidden="true">{team === candidate.name ? "✓" : ""}</span>
             </button>)}
@@ -156,7 +156,7 @@ export function ProspectDemo() {
           <div className="pick-success-confetti" aria-hidden="true"><span /><span /><span /><span /><span /><span /></div>
           <div className="pick-success-check" aria-hidden="true">✓</div>
           <p className="pick-success-eyebrow">Pick confirmed</p>
-          <div className="pick-success-team"><TeamBadge code={selectedTeam.code} name={selectedTeam.name} /><div><h1>{selectedTeam.name}</h1><p>vs {selectedTeam.opponent} ({selectedTeam.venue}) · sample fixture</p></div></div>
+          <div className="pick-success-team"><TeamBadge code={selectedTeam.code} fplTeamCode={selectedTeam.fplTeamCode} name={selectedTeam.name} referrerPolicy="no-referrer" /><div><h1>{selectedTeam.name}</h1><p>vs {selectedTeam.opponent} ({selectedTeam.venue}) · sample fixture</p></div></div>
           <p className="pick-success-round">Sample round 1</p>
           <p className="pick-success-copy">You picked {selectedTeam.name}.</p>
           <p className="pick-success-rule">This is a simulation; no real pick has been submitted.</p>

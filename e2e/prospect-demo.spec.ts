@@ -1,5 +1,6 @@
 ﻿import { test, expect } from "@playwright/test";
 import { loadEnv } from "vite";
+import { readFileSync } from "node:fs";
 import { ADVERTISING_CONSENT_KEY, ADVERTISING_CONSENT_VERSION } from "../src/lib/advertisingConsent";
 const token = "a".repeat(64);
 const demo = { prospect_name: "Demo Club", logo_url: "https://attacker.invalid/logo.png", primary_colour: null, secondary_colour: null, prize: "A trophy", expires_at: "2099-01-01T00:00:00Z" };
@@ -63,6 +64,43 @@ test("narrow mobile fixture rows remain usable", async ({ page }) => {
   await page.getByRole("button", { name: "Confirm pick: Crystal Palace" }).click();
   await expect(page.getByText(warning)).toBeVisible();
   await expect(page.getByText("You picked Crystal Palace.")).toBeVisible();
+});
+
+test("demo crests use the existing badge host without leaking the link and fall back on failure", async ({ page }) => {
+  const badgeRequests: { url: string; referer: string }[] = [];
+  const image = '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"><path d="M0 0h1v1H0z"/></svg>';
+  const config = JSON.parse(readFileSync(new URL("../vercel.json", import.meta.url), "utf8"));
+  const csp = config.headers.find((entry: { source: string }) => entry.source === "/demo/:path*").headers.find((header: { key: string }) => header.key === "Content-Security-Policy").value;
+  await page.route("**/demo", async route => {
+    const response = await route.fetch();
+    await route.fulfill({ response, headers: { ...response.headers(), "content-security-policy": csp, "referrer-policy": "no-referrer" } });
+  });
+  await page.route("https://resources.premierleague.com/premierleague/badges/50/*.png", route => {
+    badgeRequests.push({ url: route.request().url(), referer: route.request().headers().referer || "" });
+    if (route.request().url().endsWith("/t11.png")) return route.abort();
+    return route.fulfill({ status: 200, contentType: "image/svg+xml", body: image });
+  });
+  await page.goto(`/demo#${token}`);
+  await page.getByRole("button", { name: "Try making a pick" }).click();
+  const arsenal = page.getByTestId("team-select-btn").filter({ has: page.getByText("Arsenal", { exact: true }) });
+  const arsenalBadge = arsenal.locator("img");
+  await expect(arsenalBadge).toHaveAttribute("src", "https://resources.premierleague.com/premierleague/badges/50/t3.png");
+  await expect(arsenalBadge).toHaveAttribute("referrerpolicy", "no-referrer");
+  await expect.poll(() => arsenalBadge.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+  const everton = page.getByTestId("team-select-btn").filter({ has: page.getByText("Everton", { exact: true }) });
+  await expect(everton.locator("img")).toHaveCount(0);
+  await expect(everton.getByText("EVE", { exact: true })).toBeVisible();
+  await arsenal.click();
+  await page.getByRole("button", { name: "Confirm pick: Arsenal" }).click();
+  await expect(page.locator(".pick-success-team img")).toHaveAttribute("src", "https://resources.premierleague.com/premierleague/badges/50/t3.png");
+  await expect(page.locator(".pick-success-team img")).toHaveAttribute("referrerpolicy", "no-referrer");
+  await page.getByRole("button", { name: "Try another pick" }).click();
+  await everton.click();
+  await page.getByRole("button", { name: "Confirm pick: Everton" }).click();
+  await expect(page.locator(".pick-success-team img")).toHaveCount(0);
+  await expect(page.locator(".pick-success-team").getByText("EVE", { exact: true })).toBeVisible();
+  expect(badgeRequests.length).toBeGreaterThan(0);
+  expect(badgeRequests.every(request => !request.referer && !request.url.includes(token))).toBe(true);
 });
 
 test('broken approved logo falls back without following redirects', async ({ page }) => {

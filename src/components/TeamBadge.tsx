@@ -6,6 +6,7 @@ type TeamBadgeProps = {
   fplTeamCode?: number | null;
   name: string;
   size?: "sm" | "md";
+  referrerPolicy?: "no-referrer";
 };
 
 // Populate only with supplied, versioned local crest assets.
@@ -26,7 +27,7 @@ function getOfficialFplCrest(fplTeamCode?: number | null) {
   return `https://resources.premierleague.com/premierleague/badges/50/t${numericCode}.png`;
 }
 
-export function TeamBadge({ code, logoUrl, fplTeamCode, name, size = "md" }: TeamBadgeProps) {
+export function TeamBadge({ code, logoUrl, fplTeamCode, name, size = "md", referrerPolicy }: TeamBadgeProps) {
   const normalizedCode = String(code ?? name.slice(0, 3)).trim().toUpperCase().slice(0, 3) || "FC";
   const crestSources = [
     getOfficialFplCrest(fplTeamCode),
@@ -45,6 +46,7 @@ export function TeamBadge({ code, logoUrl, fplTeamCode, name, size = "md" }: Tea
       <img
         src={crest}
         alt=""
+        referrerPolicy={referrerPolicy}
         className={`${dimensions} shrink-0 rounded-xl object-contain`}
         onError={() => setCrestIndex((index) => index + 1)}
       />
