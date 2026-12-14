@@ -68,9 +68,8 @@ test("The 44 tracked invite resumes joining after sign-in", async ({ page }) => 
   expect(new URL(page.url()).searchParams.get("next")).toBe("/private/join?code=T44LMS&utm_source=twitter&utm_campaign=the44");
   await signIn(page);
   await page.waitForURL("**/make-pick");
-  expect(calls.joins[0]).toMatchObject({ join_code: "T44LMS", preserve_existing_membership: true, joinAttribution: {
-    source: "twitter", campaign: "the44", joinCode: "T44LMS",
-  } });
+  expect(calls.joins[0]).toMatchObject({ join_code: "T44LMS", preserve_existing_membership: true });
+  expect(calls.joins[0].joinAttribution).toBeUndefined();
 });
 
 test("Mark desktop keeps the branded hero and join action", async ({ page }) => {
@@ -166,6 +165,8 @@ async function setup(page: Page, code = "FCCLMS", deadline: string | null = "202
 }
 
 async function signIn(page: Page) {
+  const settings = page.getByRole("button", { name: "Privacy settings", exact: true });
+  if (await settings.getAttribute("aria-expanded") === "true") await settings.click();
   await page.getByPlaceholder("Your name", { exact: true }).fill("Test Entrant");
   await page.getByPlaceholder("you@email.com").fill(user.email);
   await page.getByRole("button", { name: "Send code", exact: true }).click();
@@ -173,53 +174,8 @@ async function signIn(page: Page) {
   await page.getByRole("button", { name: "Verify code", exact: true }).click();
 }
 
-for (const outcome of ["first", "existing", "failed"] as const) {
-  test(`X conversion: OTP to pick ${outcome}, independent of Umami and no duplicate replay`, async ({ page }) => {
-    test.skip(!process.env.VITE_X_FIRST_PICK_EVENT_ID, "Requires an explicitly configured test event ID");
-    const calls = await setup(page, "FCCLMS", undefined, "accepted", false);
-    calls.controls.firstPick = outcome !== "existing";
-    calls.controls.pickFailure = outcome === "failed";
-    await page.route("https://static.ads-twitter.com/uwt.js", route => route.fulfill({
-      contentType: "application/javascript",
-      body: `window.pixelCalls = []; const q = window.twq.queue.slice();
-        window.twq.exe = (...args) => window.pixelCalls.push(args);
-        q.forEach(args => window.twq.exe(...args));`,
-    }));
-    await startJoin(page);
-    await signIn(page);
-    await page.waitForURL("**/make-pick");
-    await expect.poll(() => page.evaluate(() => (window as any).pixelCalls?.filter((c: any[]) => c[0] === "config").length)).toBe(1);
-    expect(await page.evaluate(() => (window as any).pixelCalls.filter((c: any[]) => c[0] === "event"))).toEqual([]);
-    await page.getByTestId("team-select-btn").filter({ has: page.getByText("Arsenal", { exact: true }) }).click();
-    await page.getByRole("button", { name: "Submit pick: Arsenal", exact: true }).click();
-    if (outcome === "failed") await expect(page.getByText("Pick rejected", { exact: true })).toBeVisible();
-    else await expect(page.locator(".pick-success-card")).toBeVisible();
-    const events = () => page.evaluate(() => (window as any).pixelCalls.filter((c: any[]) => c[0] === "event"));
-    if (outcome === "first") {
-      await expect.poll(events).toHaveLength(1);
-      const event = (await events())[0];
-      expect(event).toEqual(["event", process.env.VITE_X_FIRST_PICK_EVENT_ID, { conversion_id: expect.stringMatching(/^[a-f0-9]{64}$/) }]);
-      // A duplicate API completion and a reload cannot emit the same saved pick again.
-      await page.evaluate(async () => {
-        const modulePath = "/src/lib/xPixel.ts";
-        const { trackXFirstPick } = await import(modulePath);
-        await Promise.all([trackXFirstPick({ id: "saved-pick-1", first_pick_submitted: true }), trackXFirstPick({ id: "saved-pick-1", first_pick_submitted: true })]);
-      });
-      expect(await events()).toHaveLength(1);
-      await page.reload();
-      await expect(page.getByRole("button", { name: "Privacy settings", exact: true })).toBeVisible();
-      await page.evaluate(async () => {
-        const modulePath = "/src/lib/xPixel.ts";
-        await (await import(modulePath)).trackXFirstPick({ id: "saved-pick-1", first_pick_submitted: true });
-      });
-      expect(await events()).toHaveLength(0);
-    } else expect(await events()).toHaveLength(0);
-    expect(calls.picks).toBe(1);
-  });
-}
-
 for (const creative of ["whiteboard", "original", "proveit", "future-creative"]) {
-  test(`FCCLMS mobile paid ${creative}: OTP resumes explicit join, first pick and attribution`, async ({ page }) => {
+  test(`FCCLMS mobile ${creative}: OTP resumes explicit join and first pick without attribution`, async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 600 });
     const calls = await setup(page);
     await page.goto(`/j/fcc-paid-${creative}`);
@@ -246,7 +202,8 @@ for (const creative of ["whiteboard", "original", "proveit", "future-creative"])
     await signIn(page);
     await page.waitForURL("**/make-pick");
     expect(calls.joins).toHaveLength(1);
-    expect(calls.joins[0]).toMatchObject({ join_code: "FCCLMS", preserve_existing_membership: true, joinAttribution: { source: "twitter", medium: "paid", campaign: "fcc_100_oct26", content: creative, joinCode: "FCCLMS" } });
+    expect(calls.joins[0]).toMatchObject({ join_code: "FCCLMS", preserve_existing_membership: true });
+    expect(calls.joins[0].joinAttribution).toBeUndefined();
     await page.getByTestId("team-select-btn").filter({ has: page.getByText("Arsenal", { exact: true }) }).click();
     await page.getByRole("button", { name: "Submit pick: Arsenal", exact: true }).click();
     await expect(page.locator(".pick-success-card")).toContainText("Pick locked in!");
@@ -255,7 +212,7 @@ for (const creative of ["whiteboard", "original", "proveit", "future-creative"])
     expect(events.map(item => item.event)).toEqual([
       "league_landing_view", "join_clicked", "auth_started", "auth_completed", "league_landing_view", "league_joined", "first_pick_submitted",
     ]);
-    for (const item of events) expect(item.properties).toMatchObject({ invite_code: "FCCLMS", utm_source: "twitter", utm_medium: "paid", utm_campaign: "fcc_100_oct26", utm_content: creative });
+    for (const item of events) expect(item.properties).not.toHaveProperty("utm_campaign");
     expect(calls.previews.every(code => code === "FCCLMS")).toBe(true);
   });
 }
@@ -274,7 +231,7 @@ test("FCCLMS missing deadline is not replaced with a hardcoded date", async ({ p
 });
 
 for (const width of [360, 375]) {
-  test(`MARKV2 ${width}px: branded rollover, explicit OTP join and first pick preserve creator attribution`, async ({ page }) => {
+  test(`MARKV2 ${width}px: branded rollover, explicit OTP join and first pick`, async ({ page }) => {
     await page.setViewportSize({ width, height: 667 });
     const calls = await setup(page, "MARKV2", "2027-01-08T18:30:00Z");
     // Exercise a completely new FCC profile as well as an existing player.
@@ -307,9 +264,8 @@ for (const width of [360, 375]) {
     await page.waitForURL("**/make-pick");
     expect(calls.joins).toHaveLength(1);
     expect(profile?.display_name).toBe("Test Entrant");
-    expect(calls.joins[0]).toMatchObject({ join_code: "MARKV2", preserve_existing_membership: true, joinAttribution: {
-      source: "twitter", medium: "creator", campaign: "mark_fpl_rollover_oct26", content: "mark_fpl_post", joinCode: "MARKV2",
-    } });
+    expect(calls.joins[0]).toMatchObject({ join_code: "MARKV2", preserve_existing_membership: true });
+    expect(calls.joins[0].joinAttribution).toBeUndefined();
     expect(await page.evaluate(() => localStorage.getItem("active_league_id"))).toBe(markLeagueId);
     await page.getByTestId("team-select-btn").filter({ has: page.getByText("Arsenal", { exact: true }) }).click();
     await page.getByRole("button", { name: "Submit pick: Arsenal", exact: true }).click();
@@ -319,7 +275,7 @@ for (const width of [360, 375]) {
     for (const event of ["join_clicked", "league_joined", "first_pick_submitted"]) {
       expect(events.filter((item: any) => item.event === event)).toHaveLength(1);
     }
-    for (const event of events) expect(event.properties).toMatchObject({ invite_code: "MARKV2", utm_source: "twitter", utm_medium: "creator", utm_campaign: "mark_fpl_rollover_oct26", utm_content: "mark_fpl_post" });
+    for (const event of events) expect(event.properties).not.toHaveProperty("utm_campaign");
     expect(calls.previews.every(code => code === "MARKV2")).toBe(true);
   });
 }
@@ -354,7 +310,8 @@ for (const decision of [null, "rejected"] as const) {
     await signIn(page);
     await page.waitForURL("**/make-pick");
     expect(calls.joins).toHaveLength(1);
-    expect(calls.joins[0]).toMatchObject({ join_code: "MARKV2", firstAttribution: null, joinAttribution: null });
+    expect(calls.joins[0]).toMatchObject({ join_code: "MARKV2" });
+    expect(calls.joins[0].joinAttribution).toBeUndefined();
     await page.getByTestId("team-select-btn").filter({ has: page.getByText("Arsenal", { exact: true }) }).click();
     await page.getByRole("button", { name: "Submit pick: Arsenal", exact: true }).click();
     await expect(page.locator(".pick-success-card")).toContainText("Pick locked in!");
@@ -556,6 +513,7 @@ for (const decision of [null, "rejected"] as const) {
     await page.setViewportSize({ width: 375, height: 600 });
     const calls = await setup(page, "FCCLMS", "2026-10-23T17:30:00Z", decision);
     await page.goto(paidPath("whiteboard"));
+    if (decision === null) await page.getByRole("button", { name: "Privacy settings", exact: true }).click();
     const join = joinButton(page);
     await expect(join).toBeVisible();
     const box = (await join.boundingBox())!;
@@ -566,7 +524,7 @@ for (const decision of [null, "rejected"] as const) {
     })).toBe(true);
     if (decision === "rejected") {
       await page.getByRole("button", { name: "Privacy settings", exact: true }).click();
-      await page.getByRole("button", { name: "Reject advertising", exact: true }).click();
+      await page.getByRole("button", { name: "Reject analytics", exact: true }).click();
     }
     await join.click();
     await page.waitForURL("**/login?next=**");
@@ -574,7 +532,8 @@ for (const decision of [null, "rejected"] as const) {
     await signIn(page);
     await page.waitForURL("**/make-pick");
     expect(calls.joins).toHaveLength(1);
-    expect(calls.joins[0]).toMatchObject({ join_code: "FCCLMS", firstAttribution: null, joinAttribution: null });
+    expect(calls.joins[0]).toMatchObject({ join_code: "FCCLMS" });
+    expect(calls.joins[0].joinAttribution).toBeUndefined();
     await page.getByTestId("team-select-btn").filter({ has: page.getByText("Arsenal", { exact: true }) }).click();
     await page.getByRole("button", { name: "Submit pick: Arsenal", exact: true }).click();
     await expect(page.locator(".pick-success-card")).toContainText("Pick locked in!");
@@ -590,13 +549,13 @@ for (const decision of [null, "rejected"] as const) {
   });
 }
 
-test("accept on an open invitation starts current-view reporting and preserves consented UTMs through the full flow", async ({ page }) => {
+test("accept on an open invitation starts analytics without campaign attribution", async ({ page }) => {
   const calls = await setup(page, "FCCLMS", "2026-10-23T17:30:00Z", null);
   await page.goto(paidPath("whiteboard"));
   await expect(joinButton(page)).toBeVisible();
   expect(calls.advertisingRequests).toEqual([]);
   expect(await page.evaluate(() => (window as any).__events)).toEqual([]);
-  await page.getByRole("button", { name: "Accept advertising", exact: true }).click();
+  await page.getByRole("button", { name: "Accept analytics", exact: true }).click();
   await expect.poll(() => page.evaluate(() => (window as any).__events.map((event: any) => event.event))).toEqual(["league_landing_view"]);
   await joinButton(page).click();
   await page.waitForURL("**/login?next=**");
@@ -605,13 +564,13 @@ test("accept on an open invitation starts current-view reporting and preserves c
   await page.getByTestId("team-select-btn").filter({ has: page.getByText("Arsenal", { exact: true }) }).click();
   await page.getByRole("button", { name: "Submit pick: Arsenal", exact: true }).click();
   await expect(page.locator(".pick-success-card")).toContainText("Pick locked in!");
-  expect(calls.joins[0].joinAttribution).toMatchObject({ source: "twitter", medium: "paid", content: "whiteboard" });
+  expect(calls.joins[0].joinAttribution).toBeUndefined();
   const events = await page.evaluate(() => (window as any).__events);
   expect(events.filter((event: any) => event.event === "join_clicked")).toHaveLength(1);
   expect(events.filter((event: any) => event.event === "league_joined")).toHaveLength(1);
   expect(events.filter((event: any) => event.event === "first_pick_submitted")).toHaveLength(1);
-  for (const event of events) expect(event.properties).toMatchObject({ invite_code: "FCCLMS", utm_source: "twitter", utm_content: "whiteboard" });
-  expect(calls.advertisingRequests.filter(url => url.includes("uwt.js"))).toHaveLength(1);
+  for (const event of events) expect(event.properties).not.toHaveProperty("utm_campaign");
+  expect(calls.advertisingRequests.filter(url => url.includes("uwt.js"))).toHaveLength(0);
   expect(calls.advertisingRequests.filter(url => url.includes("cloud.umami.is/script.js"))).toHaveLength(1);
 });
 
@@ -622,10 +581,7 @@ test("logged-in player can withdraw and submit a first pick without further trac
   await page.waitForURL("**/make-pick");
   const before = calls.advertisingRequests.length;
   await page.getByRole("button", { name: "Privacy settings", exact: true }).click();
-  await Promise.all([
-    page.waitForEvent("load"),
-    page.getByRole("button", { name: "Reject advertising and reload", exact: true }).click(),
-  ]);
+  await page.getByRole("button", { name: "Reject analytics", exact: true }).click();
   await expect(page.getByTestId("team-select-btn").filter({ has: page.getByText("Arsenal", { exact: true }) })).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem("active_league_id"))).toBe("acquisition-league");
   await page.getByTestId("team-select-btn").filter({ has: page.getByText("Arsenal", { exact: true }) }).click();
@@ -633,7 +589,7 @@ test("logged-in player can withdraw and submit a first pick without further trac
   await expect(page.locator(".pick-success-card")).toContainText("Pick locked in!");
   expect(calls.picks).toBe(1);
   expect(calls.advertisingRequests).toHaveLength(before);
-  expect(await page.evaluate(() => (window as any).__events)).toEqual([]);
+  expect(await page.evaluate(() => (window as any).fccUmamiBeforeSend("event", { url: "/" }))).toBe(false);
 });
 
 test("only consented landing events wait for a delayed Umami SDK; pre-consent clicks are not replayed", async ({ page }) => {
@@ -651,12 +607,12 @@ test("only consented landing events wait for a delayed Umami SDK; pre-consent cl
   await page.goto(paidPath("whiteboard"));
   await expect(joinButton(page)).toBeVisible();
   expect(requested).toBe(false);
-  await page.getByRole("button", { name: "Accept advertising", exact: true }).click();
+  await page.getByRole("button", { name: "Accept analytics", exact: true }).click();
   await expect.poll(() => requested).toBe(true);
   expect(await page.evaluate(() => (window as any).__events)).toEqual([]);
   release();
   await expect.poll(() => page.evaluate(() => (window as any).__events.map((event: any) => event.event))).toEqual(["league_landing_view"]);
   await page.getByRole("button", { name: "Privacy settings", exact: true }).click();
-  await page.getByRole("button", { name: "Accept advertising", exact: true }).click();
+  await page.getByRole("button", { name: "Accept analytics", exact: true }).click();
   expect(await page.evaluate(() => (window as any).__events.map((event: any) => event.event))).toEqual(["league_landing_view"]);
 });

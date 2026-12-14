@@ -6,7 +6,6 @@ import { Header } from "./components/Header";
 import { ToastProvider } from "./components/Toast";
 import { RequireAuth } from "./components/RequireAuth";
 import { RequireAdmin } from "./components/RequireAdmin";
-import { captureAttribution } from "./lib/attribution";
 import { AdvertisingConsent } from "./components/AdvertisingConsent";
 import { Privacy } from "./pages/Privacy";
 import { ProspectDemo, ProspectDemoAdmin } from "./pages/ProspectDemo";
@@ -36,10 +35,6 @@ const DEV_FLAG =
 
 function AppInner() {
   const location = useLocation();
-
-  useEffect(() => {
-    if (!/^\/(?:demo(?:\/|$)|admin\/prospect-demos(?:\/|$))/.test(location.pathname)) captureAttribution(location.pathname, location.search);
-  }, [location.pathname, location.search]);
 
   // One-time: allow ?dev=1 to enable switcher for this browser and clean URL
   useEffect(() => {

@@ -33,15 +33,7 @@ declare global {
   }
 }
 
-const STORAGE_KEY = "fcc_invite_attribution_v1";
-const ATTRIBUTION_FIELDS = [
-  ["utm_source", "utmSource"],
-  ["utm_medium", "utmMedium"],
-  ["utm_campaign", "utmCampaign"],
-  ["utm_content", "utmContent"],
-  ["utm_term", "utmTerm"],
-  ["ref", "ref"],
-] as const;
+let currentInvite: InviteAttribution | null = null;
 
 function clean(value: string | null) {
   const trimmed = value?.trim();
@@ -59,25 +51,19 @@ function readAttribution(): InviteAttribution | null {
   if (typeof window === "undefined") return null;
   const consent = readAdvertisingConsent();
   if (consent?.choice !== "accepted") return null;
-  try {
-    const value = JSON.parse(sessionStorage.getItem(STORAGE_KEY) ?? "null");
-    return value?.consentedAt === consent.updatedAt && typeof value.inviteCode === "string" ? value : null;
-  } catch {
-    return null;
-  }
+  return currentInvite?.consentedAt === consent.updatedAt ? currentInvite : null;
 }
 
 function writeAttribution(value: InviteAttribution) {
   if (typeof window === "undefined") return;
   const consent = readAdvertisingConsent();
   if (consent?.choice !== "accepted") return;
-  try { sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ ...value, consentedAt: consent.updatedAt })); } catch { /* Optional tracking only. */ }
+  currentInvite = { ...value, consentedAt: consent.updatedAt };
 }
 
 function sameAttribution(a: InviteAttribution, b: InviteAttribution) {
   return (
-    a.inviteCode === b.inviteCode &&
-    ATTRIBUTION_FIELDS.every(([, key]) => a[key] === b[key])
+    a.inviteCode === b.inviteCode
   );
 }
 
@@ -90,11 +76,6 @@ export function captureInviteAttribution(search: string): InviteAttribution | nu
   if (!inviteCode) return null;
 
   const next: InviteAttribution = { inviteCode };
-  for (const [param, key] of ATTRIBUTION_FIELDS) {
-    const value = clean(params.get(param));
-    if (value) next[key] = value;
-  }
-
   const current = readAttribution();
   if (current && sameAttribution(current, next)) return current;
 

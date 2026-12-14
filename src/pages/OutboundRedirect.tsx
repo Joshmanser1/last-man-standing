@@ -49,7 +49,6 @@ export function OutboundRedirect() {
       const tracked = trackFunnelEvent("outbound_telegram_click", {
         link_slug: slug,
         destination: "telegram",
-        ...tracking,
       });
 
       if (tracked) {

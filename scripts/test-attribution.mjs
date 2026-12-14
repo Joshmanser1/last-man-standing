@@ -57,21 +57,10 @@ assert.equal(stored.size, 0, "no campaign storage before consent");
 assert.equal(consent.saveAdvertisingConsent("accepted"), true);
 
 attribution.captureAttribution("/", oocfm);
-let result = attribution.getAttributionForJoin("OOCFM");
-assert.equal(result.firstAttribution.source, "oocfm");
-assert.equal(result.joinAttribution, null);
-
 attribution.captureAttribution("/private/join", `?code=OOCFM&${oocfm.slice(1)}`);
-result = attribution.getAttributionForJoin("OOCFM");
-assert.equal(result.firstAttribution.source, "oocfm");
-assert.equal(result.joinAttribution.source, "oocfm");
-assert.equal(result.joinAttribution.joinCode, "OOCFM");
-
 attribution.captureAttribution("/private/join", the44);
-result = attribution.getAttributionForJoin("THE44");
-assert.equal(result.firstAttribution.source, "oocfm", "later campaigns must not overwrite first touch");
-assert.equal(result.joinAttribution.source, "the44", "join touch follows the current tracked competition");
-assert.equal(attribution.getAttributionForJoin("UNRELATED").joinAttribution, null, "stale join touch must not cross leagues");
+assert.deepEqual(attribution.getAttributionForJoin("THE44"), { firstAttribution: null, joinAttribution: null });
+assert.equal(stored.size, 1, "only the consent record is stored, even after acceptance");
 
 stored.clear();
 attribution.captureAttribution("/private/join", "?code=DIRECT");

@@ -24,18 +24,12 @@ export function initializeUmami() {
   window.fccUmamiBeforeSend = (_type, payload) => {
     if (!advertisingTrackingAllowed() || /\/demo(?:\/|[#?]|$)|[a-f0-9]{64}/i.test(JSON.stringify(payload))) return false;
     const result = { ...payload };
-    // Preserve consented campaign dimensions, not arbitrary URLs or auth next/tokens.
+    // Do not send campaign parameters, auth redirects or tokens.
     for (const key of ["url", "referrer"]) {
       if (typeof result[key] !== "string" || !result[key]) continue;
       try {
         const url = new URL(result[key] as string, window.location.origin);
-        const query = new URLSearchParams();
-        if (key === "url") for (const field of ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term"]) {
-          const value = url.searchParams.get(field);
-          if (value) query.set(field, value.slice(0, 160));
-        }
-        const search = query.toString();
-        result[key] = (key === "referrer" ? url.origin : "") + url.pathname + (search ? `?${search}` : "");
+        result[key] = (key === "referrer" ? url.origin : "") + url.pathname;
       } catch { result[key] = ""; }
     }
     return result;

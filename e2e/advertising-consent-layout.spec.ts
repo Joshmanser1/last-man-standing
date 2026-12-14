@@ -35,18 +35,18 @@ async function setup(page: Page, enlarged: boolean) {
 }
 
 async function expectChoicesInViewport(page: Page) {
-  for (const name of ["Accept advertising", /^Reject advertising/]) {
+  for (const name of ["Accept analytics", /^Reject analytics/]) {
     const button = page.getByRole("button", { name });
     await expect(button).toBeInViewport({ ratio: 1 });
     await button.click({ trial: true });
   }
-  await expect(page.getByRole("heading", { name: "Your advertising privacy" })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole("heading", { name: "Your analytics privacy" })).toBeInViewport({ ratio: 1 });
 }
 
 for (const browserName of ["chromium", "webkit"] as const) {
   test.describe(`${browserName} consent layout`, () => {
     for (const viewport of viewports) {
-      for (const choice of ["Accept advertising", "Reject advertising"]) {
+      for (const choice of ["Accept analytics", "Reject analytics"]) {
         test(`${viewport.width}x${viewport.height}${viewport.enlarged ? " 200% text" : ""}: ${choice}`, async ({ playwright, baseURL }) => {
           const browser = await playwright[browserName].launch();
           const context = await browser.newContext({ baseURL, viewport, isMobile: true, hasTouch: true });
@@ -58,10 +58,10 @@ for (const browserName of ["chromium", "webkit"] as const) {
             expect(await page.evaluate(() => scrollY)).toBe(0);
             expect(trackers).toHaveLength(0);
 
-            const copy = page.getByRole("region", { name: "Advertising privacy details" });
-            const heading = page.getByRole("heading", { name: "Your advertising privacy" });
+            const copy = page.getByRole("region", { name: "Analytics privacy details" });
+            const heading = page.getByRole("heading", { name: "Your analytics privacy" });
             const headingBefore = await heading.boundingBox();
-            const acceptBefore = await page.getByRole("button", { name: "Accept advertising" }).boundingBox();
+            const acceptBefore = await page.getByRole("button", { name: "Accept analytics" }).boundingBox();
             const scroll = await copy.evaluate(element => {
               element.scrollTop = element.scrollHeight;
               return { top: element.scrollTop, overflow: element.scrollHeight > element.clientHeight };
@@ -69,23 +69,24 @@ for (const browserName of ["chromium", "webkit"] as const) {
             if (viewport.enlarged) expect(scroll.overflow).toBe(true);
             if (scroll.overflow) expect(scroll.top).toBeGreaterThan(0);
             expect(await heading.boundingBox()).toEqual(headingBefore);
-            expect(await page.getByRole("button", { name: "Accept advertising" }).boundingBox()).toEqual(acceptBefore);
+            expect(await page.getByRole("button", { name: "Accept analytics" }).boundingBox()).toEqual(acceptBefore);
             await expectChoicesInViewport(page);
 
             await page.getByRole("button", { name: choice, exact: true }).click();
             await expect(page.locator("#fcc-advertising-settings")).toHaveCount(0);
             await expect(page.locator(".fcc-advertising-panel-open")).toHaveCount(0);
-            if (choice === "Reject advertising") {
+            if (choice === "Reject analytics") {
               expect(trackers).toHaveLength(0);
               await expect(page.locator("#fcc-x-pixel, #fcc-umami")).toHaveCount(0);
             } else {
-              await expect.poll(() => trackers.length).toBe(2);
+              await expect.poll(() => trackers.length).toBe(1);
+              expect(trackers).toEqual(["https://cloud.umami.is/script.js"]);
             }
 
             await page.getByRole("button", { name: "Privacy settings", exact: true }).click();
             await expectChoicesInViewport(page);
             const beforeWithdrawal = trackers.length;
-            await page.getByRole("button", { name: /^Reject advertising/ }).click();
+            await page.getByRole("button", { name: /^Reject analytics/ }).click();
             await expect(page.locator("#fcc-advertising-settings")).toHaveCount(0);
             await page.reload();
             await expect(page.getByRole("button", { name: "Privacy settings", exact: true })).toBeVisible();

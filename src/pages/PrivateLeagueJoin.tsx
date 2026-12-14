@@ -4,7 +4,6 @@ import { useToast } from "../components/Toast";
 import { supa } from "../lib/supabaseClient";
 import { dataService } from "../data/service";
 import { postJsonWithAuth } from "../lib/apiAuth";
-import { getAttributionForJoin } from "../lib/attribution";
 import { clearPendingPrivateJoin, consumePrivateJoin, rememberPrivateJoin } from "../lib/pendingPrivateJoin";
 import {
   bindInviteAttributionToLeague,
@@ -233,7 +232,6 @@ export function PrivateLeagueJoin() {
         join_code: trimmed,
         preserve_existing_membership: true,
         ...(displayName ? { display_name: displayName } : {}),
-        ...getAttributionForJoin(trimmed),
       });
 
       let body: any = null;
