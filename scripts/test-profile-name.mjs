@@ -1,5 +1,22 @@
 import assert from 'node:assert/strict';
-import { build } from 'esbuild';
+import { build, transform } from 'esbuild';
+import { mkdir, readFile, writeFile, unlink } from 'node:fs/promises';
+import { pathToFileURL } from 'node:url';
+import { resolve } from 'node:path';
+
+// Check the Node ESM entry without bundling away local imports.
+const source = await readFile('api/create-league.ts', 'utf8');
+const compiled = await transform(source, { loader: 'ts', format: 'esm', target: 'node20' });
+assert.doesNotMatch(compiled.code, /(?:from\s*|import\s*\()\s*["']\.{1,2}\//);
+const tempDir = resolve('node_modules/.tmp');
+await mkdir(tempDir, { recursive: true });
+const tempModule = resolve(tempDir, `create-league-${process.pid}.mjs`);
+try {
+  await writeFile(tempModule, compiled.code);
+  assert.equal(typeof (await import(pathToFileURL(tempModule).href)).default, 'function');
+} finally {
+  await unlink(tempModule).catch(() => {});
+}
 
 // Execute the real API handlers with an in-memory Supabase boundary.
 // No network, credentials or database writes are used.
@@ -64,4 +81,10 @@ assert.equal(profile.display_name, 'Existing Name');
 assert.equal(profileWrites, 0);
 await call(create, { name: 'League', start_date_utc: '2030-01-01', fpl_start_event: 1, is_test: true });
 assert.equal(fetches, 1, 'Valid profile passes the host guard');
+for (const name of ['Q', 'Mary-Jane', '  Valid Name  ']) {
+  assert.equal(validDisplayName(name), name.trim());
+  reset(name);
+  await call(create, { name: 'League', start_date_utc: '2030-01-01', fpl_start_event: 1, is_test: true });
+  assert.equal(fetches, 1, 'A valid profile must pass the host guard');
+}
 console.log('PASS: canonical validation, invalid host rejection before writes, join repair/persistence order, valid-name preservation.');

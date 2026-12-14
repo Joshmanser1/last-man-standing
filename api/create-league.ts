@@ -1,7 +1,14 @@
-import { validDisplayName } from "../src/lib/displayName";
 import { createClient } from "@supabase/supabase-js";
 
 const FPL_BASE = "https://fantasy.premierleague.com/api";
+
+// Keep in sync with src/lib/displayName.ts. This function must be self-contained
+// because the deployed Node ESM function does not bundle that TypeScript module.
+const RESERVED_NAMES = new Set(["you", "manager", "player", "user", "name", "no name", "unknown"]);
+function validDisplayName(value: unknown): string | null {
+  const name = typeof value === "string" ? value.trim() : "";
+  return name && !RESERVED_NAMES.has(name.toLowerCase()) ? name : null;
+}
 
 type Req = {
   method?: string;
