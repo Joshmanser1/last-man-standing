@@ -40,28 +40,35 @@ export function Header() {
   const drawerNavRef = useRef<HTMLElement | null>(null);
   const playerName = localStorage.getItem("player_name") || "";
   const navigate = useNavigate();
+  const identityRef = useRef<string | null | undefined>(undefined);
+  const identityVersionRef = useRef(0);
+  const requestRef = useRef<{ uid: string; promise: Promise<void> } | null>(null);
+  const lastRequestRef = useRef<{ uid: string; at: number } | null>(null);
 
-  const syncLeagueAccess = useCallback(async (isAuthed: boolean) => {
+  const syncLeagueAccess = useCallback(async (uid: string | null, force = false) => {
     const storedId = localStorage.getItem("active_league_id");
 
-    if (!isAuthed) {
-      setHasLeague(false);
-      setActiveLeagueId(null);
-      return;
-    }
-
-    const uid = await getEffectiveUserId();
     if (!uid) {
       setHasLeague(false);
       setActiveLeagueId(null);
       return;
     }
-
+    if (requestRef.current?.uid === uid) {
+      await requestRef.current.promise;
+      if (!force || identityRef.current !== uid) return;
+    }
+    if (!force && lastRequestRef.current?.uid === uid && Date.now() - lastRequestRef.current.at < 5000) return;
+    const version = identityVersionRef.current;
+    const run = async () => {
     try {
       const resp = await postJsonWithAuth("/api/user-leagues", { user_id: uid });
       if (!resp.ok) throw new Error("Failed to load user leagues");
 
       const visibleLeagues = (await resp.json()) as Array<any>;
+      if (identityRef.current !== uid || identityVersionRef.current !== version) return;
+      // A player may select or join another league while this request is pending.
+      if (localStorage.getItem("active_league_id") !== storedId) return;
+      lastRequestRef.current = { uid, at: Date.now() };
       const visibleIds = (visibleLeagues ?? [])
         .map((league: any) => (typeof league?.id === "string" ? league.id : ""))
         .filter(Boolean);
@@ -83,19 +90,36 @@ export function Header() {
       setActiveLeagueId(nextActiveId ?? null);
       setHasLeague(!!nextActiveId);
     } catch {
+      if (identityRef.current !== uid || identityVersionRef.current !== version) return;
+      if (localStorage.getItem("active_league_id") !== storedId) return;
       setActiveLeagueId(storedId);
       setHasLeague(false);
     }
+    };
+    const promise = run();
+    requestRef.current = { uid, promise };
+    try { await promise; } finally {
+      if (requestRef.current?.promise === promise) requestRef.current = null;
+    }
   }, []);
 
-  const recomputeAuth = useCallback(async () => {
+  const recomputeAuth = useCallback(async (force = false) => {
+    const version = identityVersionRef.current;
     const { data } = await supa.auth.getSession();
-    const supaAuthed = !!data.session?.user?.id;
-    const localAuthed = devOn && !!localStorage.getItem("player_id");
-    const isAuthed = supaAuthed || localAuthed;
+    const uid = data.session?.user?.id || (devOn ? await getEffectiveUserId() : null);
+    if (version !== identityVersionRef.current) return;
+    const isAuthed = !!uid;
+    if (identityRef.current !== uid) {
+      identityRef.current = uid;
+      identityVersionRef.current++;
+      requestRef.current = null;
+      lastRequestRef.current = null;
+      setHasLeague(false);
+      setActiveLeagueId(null);
+    }
     setAuthed(isAuthed);
     setAdmin(isAdminNow());
-    await syncLeagueAccess(isAuthed);
+    await syncLeagueAccess(uid, force);
   }, [devOn, syncLeagueAccess]);
 
   useEffect(() => {
@@ -103,42 +127,56 @@ export function Header() {
     void recomputeAuth();
 
     // keep in sync with Supabase login state
+    let timer: ReturnType<typeof setTimeout>;
     const { data: sub } = supa.auth.onAuthStateChange((_e, session) => {
-      const supaAuthed = !!session?.user?.id;
-      const localAuthed = devOn && !!localStorage.getItem("player_id");
-      const isAuthed = supaAuthed || localAuthed;
-      setAuthed(isAuthed);
+      const uid = session?.user?.id || (devOn ? localStorage.getItem("player_id") : null);
+      if (identityRef.current !== uid) {
+        identityRef.current = uid;
+        identityVersionRef.current++;
+        requestRef.current = null;
+        lastRequestRef.current = null;
+        setHasLeague(false);
+        setActiveLeagueId(null);
+      }
+      setAuthed(!!uid);
       setAdmin(isAdminNow());
-      void syncLeagueAccess(isAuthed);
+      clearTimeout(timer);
+      timer = setTimeout(() => void syncLeagueAccess(uid), 0);
     });
 
-    // react to our store changes (DevUserSwitcher fires this)
+    let storeTimer: ReturnType<typeof setTimeout>;
+    // Store changes can change league membership; coalesce a burst into one refresh.
     const onStore = () => {
       setAdmin(isAdminNow());
-      void recomputeAuth();
+      clearTimeout(storeTimer);
+      storeTimer = setTimeout(() => void recomputeAuth(true), 250);
     };
 
     // also catch cross-tab changes and focus
     const onStorage = () => onStore();
-    const onFocus = () => onStore();
+    const onFocus = () => { void recomputeAuth(); };
 
     const unsub = subscribeStore(onStore);
-    window.addEventListener("lms:store-updated", onStore as EventListener);
     window.addEventListener("storage", onStorage);
     window.addEventListener("focus", onFocus);
 
     return () => {
       sub.subscription.unsubscribe();
+      clearTimeout(timer);
+      clearTimeout(storeTimer);
       unsub();
-      window.removeEventListener("lms:store-updated", onStore as EventListener);
       window.removeEventListener("storage", onStorage);
       window.removeEventListener("focus", onFocus);
     };
   }, [devOn, recomputeAuth, syncLeagueAccess]);
 
   useEffect(() => {
-    void syncLeagueAccess(authed);
-  }, [authed, location.pathname, location.search, syncLeagueAccess]);
+    const storedId = localStorage.getItem("active_league_id");
+    const uid = identityRef.current;
+    if (uid && storedId !== activeLeagueId) void syncLeagueAccess(uid, true);
+    // Navigation may select a league without a store event.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.pathname, location.search]);
 
   useEffect(() => {
     setDrawerOpen(false);
