@@ -233,24 +233,13 @@ export function PrivateLeagueCreate() {
     }
   }
 
-  // Join: allow if player has NOT already joined a non-owned league (they may own one).
+  // Joining eligibility is enforced by the server.
   async function handleJoin(e: React.FormEvent) {
     e.preventDefault();
     if (joining) return;
     const authUid = await getEffectiveUserId();
     if (!authUid) {
       showFeedback("You must be logged in to join a private league.", "error");
-      return;
-    }
-
-    // Check if user already joined a league they don't own
-    const joinedNonOwned = store.memberships.some(m => {
-      if (m.playerId !== authUid) return false;
-      const league = store.leagues.find(l => l.id === m.leagueId);
-      return league ? league.ownerId !== authUid : false;
-    });
-    if (joinedNonOwned && !isSiteAdmin) {
-      showFeedback("Youâ€™ve already joined a private league. Limit is one joined league per player (plus one you own).", "error");
       return;
     }
 
@@ -279,19 +268,9 @@ export function PrivateLeagueCreate() {
         return;
       }
 
-      // Check if user already joined a league they don't own
-      const joinedNonOwned = store.memberships.some(m => {
-        if (m.playerId !== authUid) return false;
-        const league = store.leagues.find(l => l.id === m.leagueId);
-        return league ? league.ownerId !== authUid : false;
-      });
-      if (joinedNonOwned && targetLeague.is_test !== true && !isSiteAdmin) {
-        showFeedback("You've already joined a private league. Limit is one joined league per player (plus one you own).", "error");
-        return;
-      }
-
       const joinRes = await postJsonWithAuth("/api/join-league", {
         join_code: code,
+        preserve_existing_membership: true,
       });
       if (!joinRes.ok) {
         try {
