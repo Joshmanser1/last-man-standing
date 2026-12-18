@@ -15,7 +15,26 @@ type RunLeagueLifecycleArgs = {
   league: TickLeague;
   now: Date;
   actions: TickAction[];
+  fpl?: FplRequestCache;
 };
+
+export function createFplRequestCache() {
+  let bootstrap: Promise<any> | undefined;
+  const fixtures = new Map<number, Promise<any>>();
+  const load = async (url: string) => {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error("FPL fixtures unavailable");
+    return response.json();
+  };
+  return {
+    bootstrap: () => bootstrap ??= load("https://fantasy.premierleague.com/api/bootstrap-static/"),
+    fixtures: (event: number) => {
+      if (!fixtures.has(event)) fixtures.set(event, load(`https://fantasy.premierleague.com/api/fixtures/?event=${event}`));
+      return fixtures.get(event)!;
+    },
+  };
+}
+type FplRequestCache = ReturnType<typeof createFplRequestCache>;
 
 function getLeagueRunKey(leagueId: string, now: Date): string {
   const bucketMs = 5 * 60 * 1000;
@@ -35,21 +54,20 @@ async function ingestFplRoundFixtures(args: {
   eventNumber: number;
   includeFinalResults: boolean;
   actions: TickAction[];
+  fpl: FplRequestCache;
 }) {
-  const { supabase, leagueId, roundId, eventNumber, includeFinalResults, actions } = args;
+  const { supabase, leagueId, roundId, eventNumber, includeFinalResults, actions, fpl } = args;
   try {
-    const [bootstrapRes, eventFixturesRes, leagueTeamsRes] = await Promise.all([
-      fetch("https://fantasy.premierleague.com/api/bootstrap-static/"),
-      fetch(`https://fantasy.premierleague.com/api/fixtures/?event=${eventNumber}`),
+    const [bootstrap, eventFixtures, leagueTeamsRes] = await Promise.all([
+      fpl.bootstrap(),
+      fpl.fixtures(eventNumber),
       supabase.from("teams").select("id, code").eq("league_id", leagueId),
     ]);
 
-    if (!bootstrapRes.ok || !eventFixturesRes.ok || leagueTeamsRes.error) {
+    if (leagueTeamsRes.error) {
       throw new Error(leagueTeamsRes.error?.message ?? "FPL fixtures unavailable");
     }
 
-    const bootstrap = (await bootstrapRes.json()) as any;
-    const eventFixtures = (await eventFixturesRes.json()) as any[];
     if (!Array.isArray(eventFixtures) || eventFixtures.length === 0) {
       actions.push({ league_id: leagueId, round_id: roundId, step: "fixture_ingest_skipped", event: eventNumber });
       return { readyForEvaluation: false };
@@ -124,7 +142,7 @@ async function ingestFplRoundFixtures(args: {
   }
 }
 
-export async function runLeagueLifecycle({ supabase, league, now, actions }: RunLeagueLifecycleArgs) {
+export async function runLeagueLifecycle({ supabase, league, now, actions, fpl = createFplRequestCache() }: RunLeagueLifecycleArgs) {
   const leagueId = league.id;
   const runKey = getLeagueRunKey(leagueId, now);
   const insertResult = await supabase.from("tick_runs").insert({ run_key: runKey }).select("id").single();
@@ -192,6 +210,7 @@ export async function runLeagueLifecycle({ supabase, league, now, actions }: Run
           roundId,
           eventNumber,
           includeFinalResults: false,
+          fpl,
           actions,
         });
       }
@@ -215,6 +234,7 @@ export async function runLeagueLifecycle({ supabase, league, now, actions }: Run
           roundId,
           eventNumber,
           includeFinalResults: true,
+          fpl,
           actions,
         });
         fplFixturesReadyForEvaluation = ingestResult.readyForEvaluation;
@@ -272,22 +292,17 @@ export async function runLeagueLifecycle({ supabase, league, now, actions }: Run
           if (typeof league.fpl_start_event === "number") {
             try {
               const nextEventNumber = league.fpl_start_event + nextRoundNumber - 1;
-              const bootstrapRes = await fetch("https://fantasy.premierleague.com/api/bootstrap-static/");
-              if (bootstrapRes.ok) {
-                const bootstrap = (await bootstrapRes.json()) as any;
-                const nextEvent = (bootstrap?.events ?? []).find((event: any) => event?.id === nextEventNumber);
-                if (nextEvent?.deadline_time) {
-                  nextDeadlineUtc = String(nextEvent.deadline_time);
-                } else {
-                  actions.push({
-                    league_id: leagueId,
-                    step: league.is_test === true ? "test_round_deadline_missing" : "round_deadline_missing",
-                    next_round: nextRoundNumber,
-                    event: nextEventNumber,
-                  });
-                }
-              } else if (league.is_test !== true) {
-                actions.push({ league_id: leagueId, step: "round_deadline_lookup_failed", next_round: nextRoundNumber, event: nextEventNumber });
+              const bootstrap = await fpl.bootstrap();
+              const nextEvent = (bootstrap?.events ?? []).find((event: any) => event?.id === nextEventNumber);
+              if (nextEvent?.deadline_time) {
+                nextDeadlineUtc = String(nextEvent.deadline_time);
+              } else {
+                actions.push({
+                  league_id: leagueId,
+                  step: league.is_test === true ? "test_round_deadline_missing" : "round_deadline_missing",
+                  next_round: nextRoundNumber,
+                  event: nextEventNumber,
+                });
               }
             } catch (deadlineError: any) {
               actions.push({

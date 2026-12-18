@@ -1,5 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
-import { isEligibleForTick, runLeagueLifecycle, type TickAction } from "../server/tickLifecycle.js";
+import { createFplRequestCache, isEligibleForTick, runLeagueLifecycle, type TickAction } from "../server/tickLifecycle.js";
 import { createResendTransport } from "../server/email/resendTransport.js";
 import { processServiceEmails } from "../server/email/serviceEmailProcessor.js";
 import { createSupabaseServiceEmailRepository } from "../server/email/supabaseServiceEmailRepository.js";
@@ -220,10 +220,11 @@ export async function tickHandler(req: Req, res: Res, dependencies: TickDependen
     if (leaguesResult.error) throw new Error(leaguesResult.error.message);
 
     let leagueFailed = false;
+    const fpl = createFplRequestCache();
     for (const league of (leaguesResult.data ?? []).filter(isEligibleForTick)) {
       processedLeagues += 1;
       try {
-        await dependencies.runLeagueLifecycle({ supabase, league, now, actions });
+        await dependencies.runLeagueLifecycle({ supabase, league, now, actions, fpl });
       } catch (leagueError: any) {
         leagueFailed = true;
         actions.push({
