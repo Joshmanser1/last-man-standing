@@ -115,6 +115,27 @@ async function resolveTrackingLink(req: Req, res: Res) {
       return res.end("");
     }
 
+    // Bound analytics independently of the redirect; never retry an uncertain count.
+    const countAbort = new AbortController();
+    let countTimer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const counter = supabase.rpc("record_league_tracking_redirect", { p_slug: slug }).abortSignal(countAbort.signal);
+      const { error: countError } = await Promise.race([
+        counter,
+        new Promise<never>((_, reject) => {
+          countTimer = setTimeout(() => {
+            countAbort.abort();
+            reject(new Error("Counter timed out"));
+          }, 250);
+        }),
+      ]);
+      if (countError) console.error("Tracked-link request count failed");
+    } catch {
+      console.error("Tracked-link request count failed");
+    } finally {
+      if (countTimer !== undefined) clearTimeout(countTimer);
+    }
+
     const params = new URLSearchParams({ code: String(data.join_code) });
     for (const key of ["source", "medium", "campaign", "content"] as const) {
       const value = cleanAttributionValue(data[`utm_${key}`]);
