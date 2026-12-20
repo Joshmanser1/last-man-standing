@@ -32,7 +32,7 @@ export default function LandingPage() {
               Host. Join. <span className="text-emerald-400">Survive.</span>
             </h1>
             <p className="fcc-landing-description mt-4 max-w-xl text-base leading-relaxed text-emerald-50/90 sm:text-lg">
-              Pick one Premier League team to win each round. If they win, you stay in. Keep going until one player is left.
+              Pick one Premier League team each round. Win and survive. Draw or lose and you&apos;re out.
             </p>
             <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
               <Link to={hostHref} className="btn btn-primary justify-center px-6 py-3">Create a Free League</Link>
@@ -51,7 +51,7 @@ export default function LandingPage() {
       </section>
 
       <section id="features" className="border-t border-white/10" aria-labelledby="steps-heading">
-        <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 md:py-14">
+        <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10 md:py-14">
           <p className="text-xs font-bold uppercase tracking-[0.2em] text-emerald-300">The game plan</p>
           <h2 id="steps-heading" className="mt-2 text-2xl font-bold sm:text-3xl">Three steps. One goal.</h2>
           <div className="mt-5 grid gap-3 md:grid-cols-3 md:gap-4">
@@ -79,7 +79,7 @@ export default function LandingPage() {
       </section>
 
       <section className="border-t border-white/10 px-4 py-10 text-center sm:px-6 md:py-14" aria-labelledby="final-heading">
-        <h2 id="final-heading" className="text-2xl font-bold sm:text-3xl">Ready for your first pick?</h2>
+        <h2 id="final-heading" className="text-2xl font-bold sm:text-3xl">Ready to get started?</h2>
         <p className="mt-2 text-sm text-emerald-50/80 sm:text-base">Start a league with friends or join one with an invite.</p>
         <div className="mx-auto mt-5 flex max-w-md flex-col gap-3 sm:flex-row sm:justify-center">
           <Link to={hostHref} className="btn btn-primary justify-center px-6 py-3">Create a Free League</Link>

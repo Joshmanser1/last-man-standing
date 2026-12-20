@@ -18,6 +18,7 @@ for (const width of [320, 390, 1280]) {
     await expect(hero.getByRole("link", { name: "Create a Free League" })).toHaveAttribute("href", "/login");
     await expect(hero.getByRole("link", { name: "Join a League" })).toHaveAttribute("href", "/private");
     const guide = page.getByText("New here? How to Play", { exact: true });
+    await expect(page.getByText(/A win keeps you in/)).toBeHidden();
     await guide.focus();
     await expect(guide).toBeFocused();
     await page.keyboard.press("Enter");
@@ -27,7 +28,7 @@ for (const width of [320, 390, 1280]) {
     for (const name of ["Pick", "Survive", "Win"]) await expect(page.getByRole("heading", {name, exact:true})).toBeVisible();
     await expect(page.getByText(/use each team only once/)).toBeVisible();
     await expect(page.getByRole("heading", {name:"Your league, made easy."})).toBeVisible();
-    await expect(page.getByRole("heading", {name:"Ready for your first pick?"})).toBeVisible();
+    await expect(page.getByRole("heading", {name:"Ready to get started?"})).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await page.screenshot({path:`test-results/landing-${width}.png`, fullPage:true});
   });
