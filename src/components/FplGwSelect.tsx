@@ -1,5 +1,5 @@
 // src/components/FplGwSelect.tsx
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useId, useState } from "react";
 
 type FplEvent = {
   id: number;
@@ -79,6 +79,7 @@ export function FplGwSelect({
   selectTestId,
   fallbackUrl = "/mock-fpl-bootstrap.json",
 }: FplGwSelectProps) {
+  const selectId = useId();
   const [events, setEvents] = useState<FplEvent[]>([]);
   const [selected, setSelected] = useState<number | undefined>(value);
   const [loading, setLoading] = useState<boolean>(true);
@@ -161,8 +162,9 @@ export function FplGwSelect({
 
   return (
     <div className={className}>
-      {label && <label className="label mb-1">{label}</label>}
+      {label && <label htmlFor={selectId} className="label mb-1">{label}</label>}
       <select
+        id={selectId}
         data-testid={selectTestId}
         className="input"
         value={selected ?? ""}

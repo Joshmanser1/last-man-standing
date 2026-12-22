@@ -19,7 +19,7 @@ export default function LandingPage() {
     return () => sub.subscription.unsubscribe();
   }, []);
 
-  const hostHref = authed ? "/private" : "/login";
+  const hostHref = authed ? "/private/create" : "/login?next=%2Fprivate%2Fcreate";
   const joinHref = "/private";
 
   return (

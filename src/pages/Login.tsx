@@ -472,7 +472,7 @@ export function Login() {
         <div className="mt-6 flex items-center justify-center gap-6 text-xs text-slate-300/80">
           <Link to="/" className="hover:underline">Home</Link>
           <Link to="/my-games" className="hover:underline">Explore games</Link>
-          <Link to="/private" className="hover:underline">Host a league</Link>
+          <Link to="/private/create" className="hover:underline">Host a league</Link>
         </div>
       </div>
     </div>

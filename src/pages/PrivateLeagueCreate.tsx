@@ -3,6 +3,7 @@ import { displayNameOrFallback } from "../lib/displayName";
 import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { FplGwSelect } from "../components/FplGwSelect";
+import { HostInvitePanel } from "../components/HostInvitePanel";
 import { useToast } from "../components/Toast";
 import { dataService } from "../data/service";
 import { getEffectiveUserId, isCurrentUserSiteAdmin } from "../lib/auth";
@@ -16,6 +17,7 @@ type PrivateLeague = {
   startDateUtc?: string;      // FPL GW deadline_time
   fplStartEvent?: number;     // FPL event id (1â€“38)
   inviteCode: string;         // unique, human-friendly
+  managed: boolean;
 };
 
 type PrivateMembership = {
@@ -78,6 +80,8 @@ export function PrivateLeagueCreate() {
   const [myLeagueIds, setMyLeagueIds] = useState<Set<string>>(new Set());
   const [joining, setJoining] = useState(false);
   const [postJoin, setPostJoin] = useState<PostJoinState | null>(null);
+  const [createdLeague, setCreatedLeague] = useState<PrivateLeague | null>(null);
+  const [creating, setCreating] = useState(false);
 
   const playerId = getPlayerId();
 
@@ -120,6 +124,7 @@ export function PrivateLeagueCreate() {
         startDateUtc: (l.start_date_utc as string) ?? undefined,
         fplStartEvent: (l.fpl_start_event as number) ?? undefined,
         inviteCode: (l.join_code as string) ?? "",
+        managed: l.managed_theme?.managed === true,
       })) as PrivateLeague[];
 
     const memberBatches = await Promise.all(
@@ -198,38 +203,48 @@ export function PrivateLeagueCreate() {
   // Create: allow if player does NOT already own a league (they may still have joined one).
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
+    if (creating) return;
     if (!name.trim()) {
       showFeedback("Name your private league first.", "error");
       return;
     }
 
-    const alreadyOwner = store.leagues.some(l => l.ownerId === playerId);
+    const alreadyOwner = store.leagues.some(l => l.ownerId === (authUserId ?? playerId));
     if (alreadyOwner && !isSiteAdmin) {
       showFeedback("Youâ€™ve already created a private league. Limit is one owned league per player.", "error");
       return;
     }
 
-    const now = new Date().toISOString();
+    if (!startEventId || !startDeadlineISO) {
+      showFeedback("Choose a gameweek before creating your league.", "error");
+      return;
+    }
+
     const inviteCodes = new Set(store.leagues.map(l => l.inviteCode));
     const code = generateInviteCode(inviteCodes);
 
     try {
-      const startISO = startDeadlineISO ?? now;
-      const created = await (dataService as any).createGame(name.trim(), startISO, {
+      setCreating(true);
+      const created = await (dataService as any).createGame(name.trim(), startDeadlineISO, {
         joinCode: code,
+        fplStartEvent: startEventId,
       });
 
       setName("");
       setStartEventId(null);
       setStartDeadlineISO(null);
+      setCreatedLeague({ id: created.id, name: created.name, ownerId: authUserId ?? playerId,
+        createdAt: new Date().toISOString(), inviteCode: created.join_code ?? code, managed: false });
       setActiveLeagueId(created.id);
-      localStorage.setItem("active_league_id", created.id);
+      try { localStorage.setItem("active_league_id", created.id); } catch { /* Creation has already succeeded. */ }
       setPostJoin(null);
       showFeedback("League created", "success");
 
-      await reloadStore();
+      try { await reloadStore(); setActiveLeagueId(created.id); } catch { showFeedback("League created, but player details could not be loaded. Refresh to try again.", "error"); }
     } catch (err: any) {
       showFeedback(err?.message ?? "Failed to create private league.", "error");
+    } finally {
+      setCreating(false);
     }
   }
 
@@ -318,30 +333,10 @@ export function PrivateLeagueCreate() {
       .catch(() => showFeedback(`Could not copy ${label}.`, "error"));
   }
 
-  function updateActiveLeague(patch: Partial<PrivateLeague>) {
-    if (!activeLeague) return;
-    const updated: PrivateLeague = { ...activeLeague, ...patch };
-    const next: PrivateStore = {
-      ...store,
-      leagues: store.leagues.map(l => (l.id === activeLeague.id ? updated : l)),
-    };
-    setStore(next);
-  }
-
-  function handleDeleteActive() {
-    if (!activeLeague) return;
-    const ok = window.confirm(`Delete private league "${activeLeague.name}" for everyone?`);
-    if (!ok) return;
-    const next: PrivateStore = {
-      leagues: store.leagues.filter(l => l.id !== activeLeague.id),
-      memberships: store.memberships.filter(m => m.leagueId !== activeLeague.id),
-    };
-    setStore(next);
-    setActiveLeagueId(null);
-    showFeedback("Private league deleted.", "success");
-  }
-
   const isOwner = activeLeague && activeLeague.ownerId === authUserId;
+  const additionalMembers = (league: PrivateLeague) => store.leagues.some(item => item.id === league.id)
+    ? new Set(store.memberships.filter(member => member.leagueId === league.id && member.playerId !== league.ownerId).map(member => member.playerId)).size
+    : null;
 
   function goToPick(leagueId: string) {
     setActiveLeagueId(leagueId);
@@ -389,6 +384,7 @@ export function PrivateLeagueCreate() {
 
             {activeLeague ? (
               <div className="space-y-4 border-t pt-4">
+                {isOwner && !activeLeague.managed && createdLeague?.id !== activeLeague.id && <HostInvitePanel leagueId={activeLeague.id} name={activeLeague.name} code={activeLeague.inviteCode} additionalMembers={additionalMembers(activeLeague)} />}
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <div className="text-sm font-semibold">{activeLeague.name}</div>
@@ -429,48 +425,6 @@ export function PrivateLeagueCreate() {
                     </button>
                   </div>
                 </div>
-
-                {isOwner && (
-                  <div className="space-y-3 border-t pt-3">
-                    <div className="text-xs font-semibold text-slate-700">Owner tools</div>
-                    <div className="space-y-3">
-                      <div>
-                        <label className="label text-xs">Rename league</label>
-                        <input
-                          className="input mt-1 text-xs"
-                          value={activeLeague.name}
-                          onChange={(e) => updateActiveLeague({ name: e.target.value })}
-                        />
-                      </div>
-
-                      <div>
-                        <FplGwSelect
-                          label="Start FPL Gameweek (optional)"
-                          onlyUpcoming={false}
-                          value={activeLeague.fplStartEvent ?? undefined}
-                          onChange={(id, ev) =>
-                            updateActiveLeague({
-                              fplStartEvent: id || undefined,
-                              startDateUtc: ev?.deadline_time ?? undefined,
-                            })
-                          }
-                          className="mt-1 text-xs"
-                        />
-                        <p className="mt-1 text-[11px] text-slate-500">
-                          Reference only for now â€“ doesnâ€™t auto-drive rounds yet.
-                        </p>
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={handleDeleteActive}
-                        className="text-xs rounded-lg border border-rose-300 px-3 py-1.5 text-rose-700 hover:bg-rose-50"
-                      >
-                        Delete league
-                      </button>
-                    </div>
-                  </div>
-                )}
 
                 <div className="space-y-2 border-t pt-4">
                   <div className="text-xs font-semibold text-slate-700">
@@ -534,6 +488,8 @@ export function PrivateLeagueCreate() {
         </div>
       )}
 
+      {createdLeague && <HostInvitePanel leagueId={createdLeague.id} name={createdLeague.name} code={createdLeague.inviteCode} additionalMembers={additionalMembers(createdLeague)} created />}
+
       {postJoin && (
         <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-4">
           <div className="text-base font-semibold text-emerald-900">
@@ -578,8 +534,9 @@ export function PrivateLeagueCreate() {
 
             <form onSubmit={handleCreate} className="space-y-3">
               <div>
-                <label className="label">League name</label>
+                <label htmlFor="private-league-name" className="label">League name</label>
                 <input
+                  id="private-league-name"
                   className="input mt-1"
                   placeholder="e.g. Saturday Sweepstake, Office LMS"
                   value={name}
@@ -589,7 +546,7 @@ export function PrivateLeagueCreate() {
 
               <div>
                 <FplGwSelect
-                  label="Start FPL Gameweek (optional, for your reference)"
+                  label="When should your league start?"
                   onlyUpcoming
                   value={startEventId ?? undefined}
                   onChange={(id, ev) => {
@@ -598,10 +555,11 @@ export function PrivateLeagueCreate() {
                   }}
                   className="mt-1"
                 />
+                <p className="mt-1 text-xs text-slate-600">Choose a gameweek. Your first pick locks at its official FPL deadline; confirm the saved deadline after creation.</p>
               </div>
 
-              <button type="submit" className="btn btn-primary">
-                Create private league
+              <button type="submit" className="btn btn-primary" disabled={creating}>
+                {creating ? "Creating…" : "Create private league"}
               </button>
             </form>
           </section>
