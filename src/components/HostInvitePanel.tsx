@@ -68,10 +68,10 @@ export function HostInvitePanel({ leagueId, name, code, additionalMembers, creat
         <p className="mt-2 break-words">{inviteText}</p>
       </details>
       <div className="space-y-2">
-        <button type="button" onClick={() => void share()} className="btn btn-primary w-full justify-center sm:w-auto">Share invitation</button>
-        <div className="flex flex-wrap gap-2">
-          <a href={`https://wa.me/?text=${encodeURIComponent(inviteText)}`} target="_blank" rel="noopener noreferrer" className="btn btn-ghost justify-center text-sm">Share on WhatsApp</a>
-          <button type="button" onClick={() => void copyLink()} className="btn btn-ghost justify-center text-sm">Copy invite link</button>
+        <button type="button" onClick={() => void share()} className="btn btn-primary w-full justify-center">Share invitation</button>
+        <div className="grid gap-2" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 7rem), 1fr))" }}>
+          <a href={`https://wa.me/?text=${encodeURIComponent(inviteText)}`} target="_blank" rel="noopener noreferrer" className="btn btn-ghost justify-center px-2 text-sm">WhatsApp</a>
+          <button type="button" onClick={() => void copyLink()} className="btn btn-ghost justify-center px-2 text-sm">Copy invite link</button>
         </div>
       </div>
       {showLink && <input aria-label="League invitation link" value={inviteUrl} readOnly onFocus={event => event.currentTarget.select()} className="input w-full" />}

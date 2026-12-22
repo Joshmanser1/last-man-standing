@@ -54,15 +54,14 @@ function getPlayerId() {
   return localStorage.getItem("player_id") || "anon-player";
 }
 
-function getShareUrl(code: string) {
-  const url = new URL(window.location.origin);
-  url.pathname = "/private/join";
-  url.searchParams.set("code", code);
-  return url.toString();
-}
-
 function formatUkDeadline(value: string) {
   return new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZoneName: "short" }).format(new Date(value));
+}
+
+function formatUkDate(value: string) {
+  return Number.isFinite(Date.parse(value))
+    ? new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", day: "numeric", month: "short", year: "numeric" }).format(new Date(value))
+    : "Unavailable";
 }
 
 // --------- main page ---------
@@ -126,7 +125,7 @@ export function PrivateLeagueCreate() {
         id: l.id as string,
         name: l.name as string,
         ownerId: (l.created_by as string) ?? "",
-        createdAt: (l.created_at as string) ?? new Date().toISOString(),
+        createdAt: (l.created_at as string) ?? "",
         startDateUtc: (l.start_date_utc as string) ?? undefined,
         fplStartEvent: (l.fpl_start_event as number) ?? undefined,
         inviteCode: (l.join_code as string) ?? "",
@@ -388,17 +387,14 @@ export function PrivateLeagueCreate() {
                       <div>
                         Owner: {activeLeague.ownerId === playerId ? "You" : "Another manager"}
                       </div>
-                      <div>Created: {new Date(activeLeague.createdAt).toLocaleString()}</div>
-                      {activeLeague.fplStartEvent && activeLeague.startDateUtc && (
+                      <div>Created: {formatUkDate(activeLeague.createdAt)}</div>
+                      {activeLeague.fplStartEvent && (
                         <div>
-                          Start gameweek: <b>Gameweek {activeLeague.fplStartEvent}</b>{" "}
-                          <span className="text-[11px] text-slate-500">
-                            ({formatUkDeadline(activeLeague.startDateUtc)})
-                          </span>
+                          Starts: GW{activeLeague.fplStartEvent}{activeLeague.startDateUtc ? ` — ${formatUkDate(activeLeague.startDateUtc)}` : ""}
                         </div>
                       )}
                       {!activeLeague.fplStartEvent && activeLeague.startDateUtc && (
-                        <div>Start date: {formatUkDeadline(activeLeague.startDateUtc)}</div>
+                        <div>Starts: {formatUkDate(activeLeague.startDateUtc)}</div>
                       )}
                       <div>Invite code: {activeLeague.inviteCode}</div>
                     </div>
@@ -411,13 +407,6 @@ export function PrivateLeagueCreate() {
                       onClick={() => handleCopy(activeLeague.inviteCode, "Invite code")}
                     >
                       Copy code
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-ghost text-xs"
-                      onClick={() => handleCopy(getShareUrl(activeLeague.inviteCode), "Share link")}
-                    >
-                      Copy share link
                     </button>
                   </div>
                 </div>

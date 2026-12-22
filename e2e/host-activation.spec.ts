@@ -25,7 +25,7 @@ for (const width of [320, 390]) test(`signed-out host resumes creation and manag
     const path = new URL(route.request().url()).pathname;
     if (path === "/api/create-league") {
       creation = route.request().postDataJSON();
-      league = { id: "league-1", name: creation.name, created_by: user.id, join_code: creation.join_code, is_public: false, fpl_start_event: creation.fpl_start_event, start_date_utc: creation.start_date_utc };
+      league = { id: "league-1", name: creation.name, created_by: user.id, created_at: "2026-12-20T12:00:00Z", join_code: creation.join_code, is_public: false, fpl_start_event: creation.fpl_start_event, start_date_utc: creation.start_date_utc };
       return route.fulfill({ json: league });
     }
     if (path === "/api/fpl") return route.fulfill({ json: { teams: [], events: [
@@ -73,7 +73,15 @@ for (const width of [320, 390]) test(`signed-out host resumes creation and manag
   expect(await page.evaluate(() => (window as any).__shared.url)).toContain("/private/join?code=");
   await panel.getByRole("button", { name: "Copy invite link" }).click();
   await expect(panel.getByRole("status")).toContainText("copied");
-  await expect(panel.getByRole("link", { name: "Share on WhatsApp" })).toHaveAttribute("href", /wa\.me/);
+  const whatsapp = panel.getByRole("link", { name: "WhatsApp" });
+  const copy = panel.getByRole("button", { name: "Copy invite link" });
+  await expect(whatsapp).toHaveAttribute("href", /wa\.me/);
+  const waBox = await whatsapp.boundingBox();
+  const copyBox = await copy.boundingBox();
+  const actionWidth = await whatsapp.locator("..").evaluate(element => element.clientWidth);
+  if (actionWidth >= 232) expect(waBox!.y).toBe(copyBox!.y);
+  else expect(copyBox!.y).toBeGreaterThan(waBox!.y);
+  expect(Math.abs(waBox!.width - copyBox!.width)).toBeLessThan(1);
   await page.getByRole("button", { name: "View My League" }).click();
   await expect(page).toHaveURL(/\/private$/);
   const returning = page.getByRole("region", { name: "Invite players" });
@@ -84,6 +92,10 @@ for (const width of [320, 390]) test(`signed-out host resumes creation and manag
   await expect(page.getByText("Invite code:")).toBeHidden();
   await page.getByText("League details and members").click();
   await expect(page.getByText("Invite code:")).toBeVisible();
+  await expect(page.getByText("Created: 20 Dec 2026")).toBeVisible();
+  await expect(page.getByText("Starts: GW2 — 8 Jan 2030")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Copy share link" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Copy code" })).toBeVisible();
   await expect(page.getByText("Members (7)")).toBeVisible();
   await page.reload();
   await expect(page.getByRole("region", { name: "Invite players" })).toBeVisible();
