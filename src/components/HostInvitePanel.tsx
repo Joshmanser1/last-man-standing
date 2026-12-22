@@ -56,7 +56,7 @@ export function HostInvitePanel({ leagueId, name, code, additionalMembers, creat
     <div>
       <p className="text-xs font-bold uppercase tracking-wide text-emerald-300">{created ? "League created" : "Your league"}</p>
       <h2 className="mt-1 text-xl font-bold">{name}</h2>
-      <p className="mt-2 text-sm text-emerald-50/85">First-pick deadline: {deadline ? new Date(deadline).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : "Unavailable — check your league before making a pick."}</p>
+      <p className="mt-2 text-sm text-emerald-50/85">First-pick deadline: {deadline ? new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZoneName: "short" }).format(new Date(deadline)) : "Unavailable — check your league before making a pick."}</p>
     </div>
     <div>
       <p className="font-semibold">Invite 5 players</p>
@@ -67,10 +67,12 @@ export function HostInvitePanel({ leagueId, name, code, additionalMembers, creat
         <summary className="cursor-pointer font-semibold">View invitation message</summary>
         <p className="mt-2 break-words">{inviteText}</p>
       </details>
-      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-        <button type="button" onClick={() => void share()} className="btn btn-primary justify-center">Share invitation</button>
-        <a href={`https://wa.me/?text=${encodeURIComponent(inviteText)}`} target="_blank" rel="noopener noreferrer" className="btn btn-ghost justify-center">Share on WhatsApp</a>
-        <button type="button" onClick={() => void copyLink()} className="btn btn-ghost justify-center">Copy invite link</button>
+      <div className="space-y-2">
+        <button type="button" onClick={() => void share()} className="btn btn-primary w-full justify-center sm:w-auto">Share invitation</button>
+        <div className="flex flex-wrap gap-2">
+          <a href={`https://wa.me/?text=${encodeURIComponent(inviteText)}`} target="_blank" rel="noopener noreferrer" className="btn btn-ghost justify-center text-sm">Share on WhatsApp</a>
+          <button type="button" onClick={() => void copyLink()} className="btn btn-ghost justify-center text-sm">Copy invite link</button>
+        </div>
       </div>
       {showLink && <input aria-label="League invitation link" value={inviteUrl} readOnly onFocus={event => event.currentTarget.select()} className="input w-full" />}
     </> : <p className="text-sm">The invite link is unavailable. Please reload this page.</p>}

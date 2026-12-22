@@ -118,9 +118,9 @@ export function FplGwSelect({
         } else if (value) {
           setSelected(value);
         }
-      } catch (e: any) {
+      } catch {
         if (!isMounted) return;
-        setError(e?.message ?? "Failed to load FPL calendar.");
+        setError("The gameweek calendar is unavailable. Please try again later.");
       } finally {
         if (isMounted) setLoading(false);
       }
@@ -171,17 +171,14 @@ export function FplGwSelect({
         onChange={(e) => handleChange(e.target.value)}
       >
         {events.map((e) => {
-          const deadline = new Date(e.deadline_time).toLocaleString();
+          const deadline = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZoneName: "short" }).format(new Date(e.deadline_time));
           return (
             <option key={e.id} value={e.id}>
-              GW {e.id} — {deadline}
+              Gameweek {e.id} — {deadline}
             </option>
           );
         })}
       </select>
-      <p className="mt-1 text-[11px] text-slate-500">
-        If the live FPL API blocks requests, we automatically use a local fallback.
-      </p>
     </div>
   );
 }

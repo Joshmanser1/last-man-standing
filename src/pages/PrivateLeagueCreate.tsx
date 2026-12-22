@@ -61,6 +61,10 @@ function getShareUrl(code: string) {
   return url.toString();
 }
 
+function formatUkDeadline(value: string) {
+  return new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZoneName: "short" }).format(new Date(value));
+}
+
 // --------- main page ---------
 
 export function PrivateLeagueCreate() {
@@ -362,26 +366,14 @@ export function PrivateLeagueCreate() {
           </p>
         ) : (
           <div className="space-y-3">
-            <div className="flex flex-wrap gap-2 mb-4">
-              {myLeagues.map((lg) => {
-                const selected = lg.id === activeLeagueId;
-                return (
-                  <button
-                    key={lg.id}
-                    type="button"
-                    onClick={() => setActiveLeagueId(lg.id)}
-                    className={[
-                      "px-3 py-1.5 rounded-full text-xs border",
-                      selected
-                        ? "bg-teal-600 text-white border-teal-600"
-                        : "bg-slate-50 text-slate-700 hover:bg-slate-100",
-                    ].join(" ")}
-                  >
-                    {lg.name}
-                  </button>
-                );
-              })}
-            </div>
+            {myLeagues.length > 1 ? (
+              <div className="mb-4">
+                <label htmlFor="private-league-selection" className="label">Selected league</label>
+                <select id="private-league-selection" className="input mt-1 w-full" value={activeLeagueId ?? ""} onChange={event => setActiveLeagueId(event.target.value)}>
+                  {myLeagues.map(lg => <option key={lg.id} value={lg.id}>{lg.name}</option>)}
+                </select>
+              </div>
+            ) : <p className="mb-4 font-semibold">{myLeagues[0].name}</p>}
 
             {activeLeague ? (
               <div className="space-y-4 border-t pt-4">
@@ -389,8 +381,8 @@ export function PrivateLeagueCreate() {
                 <details className="rounded-lg border border-emerald-200/20 p-3">
                 <summary className="cursor-pointer text-sm font-semibold">League details and members</summary>
                 <div className="mt-4 space-y-4">
-                <div className="flex items-start justify-between gap-3">
-                  <div>
+                <div className="flex flex-col items-start justify-between gap-3 sm:flex-row">
+                  <div className="min-w-0 break-words">
                     <div className="text-sm font-semibold">{activeLeague.name}</div>
                     <div className="text-xs text-slate-600 mt-1 space-y-0.5">
                       <div>
@@ -399,14 +391,14 @@ export function PrivateLeagueCreate() {
                       <div>Created: {new Date(activeLeague.createdAt).toLocaleString()}</div>
                       {activeLeague.fplStartEvent && activeLeague.startDateUtc && (
                         <div>
-                          Start FPL GW: <b>GW {activeLeague.fplStartEvent}</b>{" "}
+                          Start gameweek: <b>Gameweek {activeLeague.fplStartEvent}</b>{" "}
                           <span className="text-[11px] text-slate-500">
-                            ({new Date(activeLeague.startDateUtc).toLocaleString()})
+                            ({formatUkDeadline(activeLeague.startDateUtc)})
                           </span>
                         </div>
                       )}
                       {!activeLeague.fplStartEvent && activeLeague.startDateUtc && (
-                        <div>Start date: {new Date(activeLeague.startDateUtc).toLocaleString()}</div>
+                        <div>Start date: {formatUkDeadline(activeLeague.startDateUtc)}</div>
                       )}
                       <div>Invite code: {activeLeague.inviteCode}</div>
                     </div>
@@ -443,7 +435,7 @@ export function PrivateLeagueCreate() {
                           <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-slate-100 text-[11px] font-semibold text-slate-700">
                             {displayNameOrFallback(m.displayName).slice(0, 2).toUpperCase()}
                           </span>
-                          <span className="truncate">
+                          <span className="min-w-0 truncate">
                             {displayNameOrFallback(m.displayName)}
                           </span>
                           {m.playerId === activeLeague.ownerId && (
@@ -510,7 +502,7 @@ export function PrivateLeagueCreate() {
           <div className="text-sm text-emerald-800">
             Make your Round {postJoin.roundNumber ?? 1} pick
             {postJoin.deadlineUtc
-              ? ` before ${new Date(postJoin.deadlineUtc).toLocaleString()}.`
+              ? ` before ${formatUkDeadline(postJoin.deadlineUtc)}.`
               : "."}
           </div>
           <div className="mt-3">
@@ -525,7 +517,7 @@ export function PrivateLeagueCreate() {
         </div>
       )}
 
-      {!(createMode && createdLeague) && <div className="grid md:grid-cols-2 gap-6">
+      {!(createMode && createdLeague) && <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {!createMode && (
           <div className="space-y-4">
             <button type="button" className="btn btn-primary w-full justify-center sm:w-auto" onClick={() => { setCreatedLeague(null); navigate("/private/create"); }}>Create League</button>
@@ -565,7 +557,7 @@ export function PrivateLeagueCreate() {
                   }}
                   className="mt-1"
                 />
-                <p className="mt-1 text-xs text-slate-600">Choose a gameweek. Your first pick locks at its official FPL deadline; confirm the saved deadline after creation.</p>
+                <p className="mt-1 text-xs text-slate-600">Your first pick locks at the selected gameweek's official FPL deadline.</p>
               </div>
 
               <button type="submit" className="btn btn-primary" disabled={creating}>

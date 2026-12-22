@@ -6,6 +6,7 @@ for (const width of [320, 390]) test(`signed-out host resumes creation and manag
   const session = { access_token: "mock-token", refresh_token: "mock-refresh", expires_in: 3600, token_type: "bearer", user };
   let signedIn = false;
   let league: any = null;
+  let otherLeague: any = null;
   let creation: any = null;
   await page.setViewportSize({ width, height: 800 });
   await page.addInitScript(() => {
@@ -31,8 +32,11 @@ for (const width of [320, 390]) test(`signed-out host resumes creation and manag
       { id: 1, name: "Gameweek 1", deadline_time: "2030-01-01T11:00:00Z", is_next: true, finished: false },
       { id: 2, name: "Gameweek 2", deadline_time: "2030-01-08T11:00:00Z", finished: false },
     ] } });
-    if (path === "/api/user-leagues") return route.fulfill({ json: league ? [league] : [] });
-    if (path === "/api/league-members") return route.fulfill({ json: [user.id, "one", "two", "three", "four", "five", "five"].map(player_id => ({ player_id, league_id: league.id, display_name: player_id })) });
+    if (path === "/api/user-leagues") return route.fulfill({ json: league ? [league, ...(otherLeague ? [otherLeague] : [])] : [] });
+    if (path === "/api/league-members") {
+      const leagueId = route.request().postDataJSON().league_id;
+      return route.fulfill({ json: (leagueId === league.id ? [user.id, "one", "two", "three", "four", "five", "five"] : [user.id]).map(player_id => ({ player_id, league_id: leagueId, display_name: player_id })) });
+    }
     if (path === "/api/league-state") return route.fulfill({ json: { league, rounds: [{ round_number: 1, pick_deadline_utc: "2030-01-08T11:00:00Z" }], teams: [] } });
     if (path === "/api/admin") return route.fulfill({ json: { is_site_admin: false } });
     return route.fulfill({ json: {} });
@@ -52,6 +56,8 @@ for (const width of [320, 390]) test(`signed-out host resumes creation and manag
   await expect(page.getByLabel("League name")).toBeVisible();
   await expect(page.getByRole("heading", { name: "My private leagues" })).toHaveCount(0);
   await page.getByLabel("League name").fill("Office league");
+  await expect(page.getByLabel("When should your league start?").locator("option[value='2']")).toContainText("Gameweek 2 — 8 Jan 2030, 11:00 GMT");
+  await expect(page.getByText(/local fallback/i)).toHaveCount(0);
   await page.getByLabel("When should your league start?").selectOption("2");
   await page.getByRole("button", { name: "Create private league" }).click();
   const panel = page.getByRole("region", { name: "League created" });
@@ -73,6 +79,7 @@ for (const width of [320, 390]) test(`signed-out host resumes creation and manag
   const returning = page.getByRole("region", { name: "Invite players" });
   await expect(returning).toContainText("5 of 5 players joined (excluding you)");
   await expect(returning.getByRole("button", { name: "Share invitation" })).toBeVisible();
+  await expect(page.getByLabel("Selected league")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Create League", exact: true })).toBeVisible();
   await expect(page.getByText("Invite code:")).toBeHidden();
   await page.getByText("League details and members").click();
@@ -84,5 +91,15 @@ for (const width of [320, 390]) test(`signed-out host resumes creation and manag
   await expect(page.getByLabel("League name")).toBeVisible();
   await page.goBack();
   await expect(page.getByRole("heading", { name: "My private leagues" })).toBeVisible();
+  otherLeague = { id: "league-2", name: "Friends league", created_by: "friend", join_code: "FRIEND", is_public: false };
+  await page.reload();
+  const selection = page.getByLabel("Selected league");
+  await expect(selection).toBeVisible();
+  await selection.selectOption("league-2");
+  await expect(selection).toHaveValue("league-2");
+  await page.getByText("League details and members").click();
+  await expect(page.getByText("Invite code: FRIEND")).toBeVisible();
+  await selection.selectOption("league-1");
+  await expect(page.getByRole("region", { name: "Invite players" })).toContainText("Office league");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
