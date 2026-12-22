@@ -60,9 +60,9 @@ test("The 44 prize terms do not appear on other invites", async ({ page }) => {
   await expect(page.getByText("£50 prize pot", { exact: true })).toHaveCount(0);
 });
 
-test("The 44 tracked invite resumes joining after sign-in", async ({ page }) => {
+for (const slug of ["the44v2", "the44v2-personal"]) test(`The 44 ${slug} invite resumes joining after sign-in`, async ({ page }) => {
   const calls = await setup(page, "T44LMS");
-  await page.goto("/j/the44v2");
+  await page.goto(`/j/${slug}`);
   await page.getByRole("button", { name: "Join The 44 v2" }).click();
   await page.waitForURL("**/login?next=**");
   expect(new URL(page.url()).searchParams.get("next")).toBe("/private/join?code=T44LMS&utm_source=twitter&utm_campaign=the44");

@@ -15,7 +15,7 @@ for (const width of [320, 390, 1280]) {
     await page.goto("/");
     await expect(page.getByRole("heading", { name: "Host. Join. Survive." })).toBeVisible();
     const hero = page.locator(".fcc-landing-hero");
-    await expect(hero.getByRole("link", { name: "Create a Free League" })).toHaveAttribute("href", "/login");
+    await expect(hero.getByRole("link", { name: "Create a Free League" })).toHaveAttribute("href", "/login?next=%2Fprivate%2Fcreate");
     await expect(hero.getByRole("link", { name: "Join a League" })).toHaveAttribute("href", "/private");
     const guide = page.getByText("New here? How to Play", { exact: true });
     await expect(page.getByText(/A win keeps you in/)).toBeHidden();

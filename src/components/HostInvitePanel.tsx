@@ -63,7 +63,10 @@ export function HostInvitePanel({ leagueId, name, code, additionalMembers, creat
       <p className="mt-1 text-sm text-emerald-50/80">{additionalMembers === null ? "Confirmed player count unavailable until league details load." : `${additionalMembers} of 5 players joined (excluding you).`}</p>
     </div>
     {inviteUrl ? <>
-      <p className="text-sm text-emerald-50/80">{inviteText}</p>
+      <details className="text-sm text-emerald-50/80">
+        <summary className="cursor-pointer font-semibold">View invitation message</summary>
+        <p className="mt-2 break-words">{inviteText}</p>
+      </details>
       <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
         <button type="button" onClick={() => void share()} className="btn btn-primary justify-center">Share invitation</button>
         <a href={`https://wa.me/?text=${encodeURIComponent(inviteText)}`} target="_blank" rel="noopener noreferrer" className="btn btn-ghost justify-center">Share on WhatsApp</a>

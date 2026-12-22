@@ -1,7 +1,7 @@
 import { displayNameOrFallback } from "../lib/displayName";
 // src/pages/PrivateLeagueCreate.tsx
 import React, { useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { FplGwSelect } from "../components/FplGwSelect";
 import { HostInvitePanel } from "../components/HostInvitePanel";
 import { useToast } from "../components/Toast";
@@ -65,6 +65,8 @@ function getShareUrl(code: string) {
 
 export function PrivateLeagueCreate() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const createMode = location.pathname === "/private/create";
   const toast = useToast();
   const [store, setStore] = useState<PrivateStore>({ leagues: [], memberships: [] });
 
@@ -356,8 +358,7 @@ export function PrivateLeagueCreate() {
 
         {myLeagues.length === 0 ? (
           <p className="text-sm text-slate-600">
-            You're not in any private leagues yet. Create one on the left,
-            or join using an invite code.
+            You're not in any private leagues yet. Create one or join using an invite code.
           </p>
         ) : (
           <div className="space-y-3">
@@ -384,7 +385,10 @@ export function PrivateLeagueCreate() {
 
             {activeLeague ? (
               <div className="space-y-4 border-t pt-4">
-                {isOwner && !activeLeague.managed && createdLeague?.id !== activeLeague.id && <HostInvitePanel leagueId={activeLeague.id} name={activeLeague.name} code={activeLeague.inviteCode} additionalMembers={additionalMembers(activeLeague)} />}
+                {isOwner && !activeLeague.managed && <HostInvitePanel leagueId={activeLeague.id} name={activeLeague.name} code={activeLeague.inviteCode} additionalMembers={additionalMembers(activeLeague)} />}
+                <details className="rounded-lg border border-emerald-200/20 p-3">
+                <summary className="cursor-pointer text-sm font-semibold">League details and members</summary>
+                <div className="mt-4 space-y-4">
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <div className="text-sm font-semibold">{activeLeague.name}</div>
@@ -457,6 +461,8 @@ export function PrivateLeagueCreate() {
                     </ul>
                   )}
                 </div>
+                </div>
+                </details>
               </div>
             ) : (
               <p className="text-sm text-slate-600">
@@ -488,7 +494,10 @@ export function PrivateLeagueCreate() {
         </div>
       )}
 
-      {createdLeague && <HostInvitePanel leagueId={createdLeague.id} name={createdLeague.name} code={createdLeague.inviteCode} additionalMembers={additionalMembers(createdLeague)} created />}
+      {createMode && createdLeague && <>
+        <HostInvitePanel leagueId={createdLeague.id} name={createdLeague.name} code={createdLeague.inviteCode} additionalMembers={additionalMembers(createdLeague)} created />
+        <button type="button" className="btn btn-primary w-full justify-center sm:w-auto" onClick={() => navigate("/private")}>View My League</button>
+      </>}
 
       {postJoin && (
         <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-4">
@@ -516,15 +525,16 @@ export function PrivateLeagueCreate() {
         </div>
       )}
 
-      <div className="grid md:grid-cols-2 gap-6">
-        {myLeagues.length > 0 && (
+      {!(createMode && createdLeague) && <div className="grid md:grid-cols-2 gap-6">
+        {!createMode && (
           <div className="space-y-4">
+            <button type="button" className="btn btn-primary w-full justify-center sm:w-auto" onClick={() => { setCreatedLeague(null); navigate("/private/create"); }}>Create League</button>
             {renderMyPrivateLeaguesSection()}
           </div>
         )}
 
         <div className="space-y-5">
-          <section className="card p-5 space-y-4">
+          {createMode && <section className="card p-5 space-y-4">
             <div>
               <h2 className="text-lg font-semibold">Create a private league</h2>
               <p className="text-xs text-slate-600">
@@ -562,9 +572,9 @@ export function PrivateLeagueCreate() {
                 {creating ? "Creating…" : "Create private league"}
               </button>
             </form>
-          </section>
+          </section>}
 
-          <section className="card p-5 space-y-3">
+          {!createMode && <section className="card p-5 space-y-3">
             <div>
               <h2 className="text-lg font-semibold">Join by invite code</h2>
               <p className="text-xs text-slate-600">
@@ -588,11 +598,9 @@ export function PrivateLeagueCreate() {
                 {joining ? "Joining..." : "Join league"}
               </button>
             </form>
-          </section>
+          </section>}
         </div>
-
-        {myLeagues.length === 0 && renderMyPrivateLeaguesSection()}
-      </div>
+      </div>}
     </div>
   );
 }
